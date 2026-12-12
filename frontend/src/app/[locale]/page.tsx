@@ -2,19 +2,18 @@ import { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
 
-// ۱) خواندن params و ثبت locale در یک کامپوننت async جداگانه
+export const instant = false;
+
 async function LocaleLoader({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  setRequestLocale(locale); // ثبت locale برای ترجمه‌های سرور
-
+  setRequestLocale(locale);
   return <DashboardContent />;
 }
 
-// ۲) محتوای اصلی داشبورد (client-side برای استفاده از useTranslations)
 function DashboardContent() {
   const t = useTranslations('nav');
   return (
@@ -27,7 +26,6 @@ function DashboardContent() {
   );
 }
 
-// ۳) صفحه اصلی که LocaleLoader را در Suspense می‌پیچد
 export default function DashboardPage({
   params,
 }: {
