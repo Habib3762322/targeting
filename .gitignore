@@ -23,3 +23,5 @@ Thumbs.db
 # ===== IDE =====
 .vscode/
 .idea/
+frontend/public/files/
+frontend/public/manifest.json

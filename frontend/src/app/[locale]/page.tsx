@@ -2,8 +2,6 @@ import { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
 
-export const instant = false;
-
 async function LocaleLoader({
   params,
 }: {

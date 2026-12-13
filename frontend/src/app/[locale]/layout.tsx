@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { Inter, Vazirmatn } from 'next/font/google';
@@ -13,8 +12,7 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-// این کامپوننت async است و داخل Suspense قرار می‌گیرد
-async function LocaleShell({
+export default async function LocaleLayout({
   children,
   params,
 }: {
@@ -42,20 +40,5 @@ async function LocaleShell({
         </NextIntlClientProvider>
       </body>
     </html>
-  );
-}
-
-// Layout بیرونی همگام است و فقط Suspense را برمی‌گرداند
-export default function LocaleLayout({
-  children,
-  params,
-}: {
-  children: React.ReactNode;
-  params: Promise<{ locale: string }>;
-}) {
-  return (
-    <Suspense fallback={<div>در حال بارگذاری...</div>}>
-      <LocaleShell params={params}>{children}</LocaleShell>
-    </Suspense>
   );
 }

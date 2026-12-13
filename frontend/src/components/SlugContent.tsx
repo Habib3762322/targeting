@@ -1,0 +1,62 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import FileList from './FileList';
+import FileViewer from './FileViewer';
+import SearchPage from './SearchPage';
+import SettingsPage from './SettingsPage';
+
+export default function SlugContent({ slug, locale }: { slug: string[]; locale: string }) {
+  const path = slug.join('/');
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setSelectedFile(params.get('file'));
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const params = new URLSearchParams(window.location.search);
+      setSelectedFile(params.get('file'));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const openPreview = (fileId: string) => {
+    setSelectedFile(fileId);
+    const url = new URL(window.location.href);
+    url.searchParams.set('file', fileId);
+    window.history.pushState({}, '', url.toString());
+  };
+
+  const closePreview = () => {
+    setSelectedFile(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('file');
+    window.history.pushState({}, '', url.toString());
+  };
+
+  // مسیر تنظیمات
+  if (slug.length === 1 && slug[0] === 'settings') {
+    return <SettingsPage locale={locale} />;
+  }
+
+  // مسیر جستجو
+  if (slug[0] === 'search' && slug[1]) {
+    const mode = slug[1] as 'semantic' | 'keyword' | 'hybrid';
+    if (['semantic', 'keyword', 'hybrid'].includes(mode)) {
+      return <SearchPage locale={locale} mode={mode} />;
+    }
+  }
+
+  return (
+    <>
+      <FileList path={path} locale={locale} onPreview={openPreview} />
+      {selectedFile && (
+        <FileViewer path={path} fileId={selectedFile} locale={locale} onClose={closePreview} />
+      )}
+    </>
+  );
+}

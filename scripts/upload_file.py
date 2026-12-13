@@ -257,39 +257,71 @@ def cmd_push(args):
     if not dest_folder.exists():
         print(f"❌ پوشه وجود ندارد: {dest_folder}")
         return 1
+
     files_to_add = []
     for f in dest_folder.iterdir():
         if f.is_file() and (f.name.startswith(key + '-') or f.name == '_meta.json'):
             rel = f.relative_to(TARGET_ROOT)
             files_to_add.append(str(rel).replace('\\', '/'))
+
     if not files_to_add:
         print(f"⚠️  فایلی برای افزودن در {dest_folder} نیست")
         return 1
-    print(f"\n📦 فایل‌هایی که به Git اضافه می‌شوند:")
+
+    print(f"\n📦 فایل‌هایی که به Git اضافه می‌شوند ({len(files_to_add)}):")
     for f in files_to_add:
-        print(f"  - {f}")
+        print(f"   • {f}")
+
+    # ⚠️ تأیید قبل از git add (که در staging ثبت شود)
+    confirm_add = input("\n➕ افزودن به staging؟ (y/N): ").strip().lower()
+    if confirm_add != 'y':
+        print("❌ لغو شد.")
+        return 0
+
     result = subprocess.run(['git', 'add', '-f'] + files_to_add, cwd=str(TARGET_ROOT), capture_output=True, text=True)
     if result.returncode != 0:
         print(f"❌ git add خطا داد:\n{result.stderr}")
         return 1
     print("✅ git add موفق")
+
+    # ساخت commit
     commit_msg = f"feat(library): add {key} — {args.label or 'supervisor file'}"
+    print(f"\n📝 Commit: {commit_msg}")
+    confirm_commit = input("ثبت commit؟ (y/N): ").strip().lower()
+    if confirm_commit != 'y':
+        print("❌ commit لغو شد. فایل‌ها در staging باقی ماندند.")
+        print("   برای بازگرداندن: git reset")
+        return 0
+
     result = subprocess.run(['git', 'commit', '-m', commit_msg], cwd=str(TARGET_ROOT), capture_output=True, text=True)
     if result.returncode != 0:
         if 'nothing to commit' in (result.stdout + result.stderr):
             print("ℹ️  چیزی برای commit نیست")
-        else:
-            print(f"❌ git commit خطا داد:\n{result.stderr}")
-            return 1
-    else:
-        print(f"✅ Commit: {commit_msg}")
+            return 0
+        print(f"❌ git commit خطا داد:\n{result.stderr}")
+        return 1
+    print("✅ commit موفق")
+
+    # ⚠️ تأیید نهایی برای push
+    print(f"\n🚀 آماده ارسال به GitHub (origin/main)")
+    print(f"   Branch: main")
+    print(f"   Commit: {commit_msg}")
+    confirm_push = input("\n📤 ارسال به GitHub؟ (y/N): ").strip().lower()
+    if confirm_push != 'y':
+        print("❌ push لغو شد.")
+        print("   فایل‌ها commit شده‌اند. برای push دستی: git push origin main")
+        return 0
+
     result = subprocess.run(['git', 'push', 'origin', 'main'], cwd=str(TARGET_ROOT), capture_output=True, text=True)
     if result.returncode != 0:
         print(f"❌ git push خطا داد:\n{result.stderr}")
         return 1
     print("✅ Push به GitHub موفق")
-    return 0
 
+    # پیشنهاد اجرای build_manifest
+    print("\n💡 گام بعدی: manifest را بازسازی کن:")
+    print("   python scripts\\build_manifest.py")
+    return 0
 # ============ main ============
 def main():
     parser = argparse.ArgumentParser(description="آپلود فایل‌های استاد راهنما")
