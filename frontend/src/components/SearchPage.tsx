@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Fuse from 'fuse.js';
 import { loadManifest, formatBytes, type ManifestFile } from '@/lib/manifest';
 import { ChevronLeft, ChevronRight, FileDown, Search, X } from 'lucide-react';
+import ShareMenu from './ShareMenu';
 
 type SearchItem = { path: string; folderLabel: string; file: ManifestFile };
 
@@ -111,7 +112,6 @@ export default function SearchPage({
     return fuse.search(query);
   }, [query, fuse]);
 
-  // Reset page when query changes
   useEffect(() => {
     setPage(0);
   }, [query]);
@@ -194,10 +194,7 @@ ${results
       </div>
 
       <div className="relative mt-4">
-        <Search
-          size={16}
-          className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"
-        />
+        <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
           value={query}
@@ -288,6 +285,17 @@ ${results
                 {item.folderLabel} · {formatBytes(item.file.sizeBytes)}
               </div>
             </a>
+            <div className="mt-2 flex justify-end">
+              <ShareMenu
+                context={{
+                  locale,
+                  path: item.path,
+                  fileNumber: item.file.number,
+                  fileLabel: item.file.label,
+                  fileName: item.file.fileName,
+                }}
+              />
+            </div>
           </li>
         ))}
       </ul>

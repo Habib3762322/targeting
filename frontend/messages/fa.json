@@ -32,6 +32,7 @@
     "semanticSearch": "جستجوی معنایی",
     "keywordSearch": "جستجوی کلیدواژه",
     "hybridSearch": "جستجوی هیبرید",
+    "traceSearch": "رهگیری مفهوم",
     "chat": "گفتگو",
     "chatRag": "چت با منابع",
     "chatDeepSeek": "تحلیل عمیق (DeepSeek)",

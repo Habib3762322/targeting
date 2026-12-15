@@ -32,6 +32,7 @@
     "semanticSearch": "البحث الدلالي",
     "keywordSearch": "البحث بالكلمات المفتاحية",
     "hybridSearch": "البحث الهجين",
+    "traceSearch": "تتبع المفهوم",
     "chat": "المحادثة",
     "chatRag": "المحادثة مع المصادر",
     "chatDeepSeek": "التحليل العميق (DeepSeek)",

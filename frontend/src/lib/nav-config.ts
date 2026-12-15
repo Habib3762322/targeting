@@ -193,6 +193,7 @@ export const navConfig: NavItem[] = [
       { key: 'semanticSearch', href: '/search/semantic' },
       { key: 'keywordSearch', href: '/search/keyword' },
       { key: 'hybridSearch', href: '/search/hybrid' },
+      { key: 'traceSearch', href: '/search/trace' },
     ],
   },
   {

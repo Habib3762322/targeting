@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
-import { loadManifest, formatBytes, type ManifestFile } from '@/lib/manifest';
+import { useEffect, useState, useRef } from 'react';
+import { loadManifest, formatBytes, type ManifestFile, type Manifest } from '@/lib/manifest';
 import { chatWithDeepSeek, getApiKey } from '@/lib/deepseek';
 import {
   X,
@@ -19,6 +19,12 @@ import {
   Search,
 } from 'lucide-react';
 import NotesPanel from './NotesPanel';
+import ShareMenu from './ShareMenu';
+import FilePickerModal, { type PickedFile } from './FilePickerModal';
+import SplitView from './SplitView';
+import CitationPopover, { type ActiveCitation } from './CitationPopover';
+import { processHtml } from '@/lib/citation-patterns';
+import { getCitationsForFile, addCitation, type Citation } from '@/lib/citations-db';
 
 type Tab = 'chat' | 'notes' | 'map' | 'trace' | 'compare';
 type ChatMsg = { role: 'user' | 'ai'; text: string };
@@ -33,13 +39,7 @@ const labels = {
     converting: 'در حال تبدیل فایل…',
     error: 'خطا',
     notFound: 'فایل پیدا نشد',
-    tabs: {
-      chat: 'گفتگو',
-      notes: 'یادداشت',
-      map: 'نقشه',
-      trace: 'رهگیری',
-      compare: 'مقایسه',
-    },
+    tabs: { chat: 'گفتگو', notes: 'یادداشت', map: 'نقشه', trace: 'رهگیری', compare: 'مقایسه' },
     chatPlaceholder: 'سوال خود را از متن بپرسید...',
     chatNeedKey: 'برای فعال‌سازی، کلید DeepSeek را در تنظیمات وارد کنید',
     chatThinking: 'در حال فکر کردن…',
@@ -53,11 +53,16 @@ const labels = {
     mapPlaceholder: 'نقشه ذهنی از مفاهیم',
     mapNeedKey: 'برای ساخت نقشه ذهنی، اتصال DeepSeek لازم است',
     comparePlaceholder: 'مقایسه با فایل دیگر',
-    compareNeedPick: 'در فاز بعدی: انتخاب فایل از داشبورد',
+    compareNeedPick: 'دو فایل را کنار هم مقایسه کنید',
+    compareButton: 'شروع مقایسه',
+    compareTooltip: 'مقایسه',
     addNote: 'یادداشت',
+    addCitation: 'افزودن ارجاع',
     copyCitation: 'کپی ارجاع',
     citationCopied: '✓ ارجاع کپی شد',
+    citationAdded: '✓ ارجاع اضافه شد',
     screenshotDone: '✓ دانلود شد',
+    citations: 'ارجاع',
   },
   en: {
     close: 'Close',
@@ -68,13 +73,7 @@ const labels = {
     converting: 'Converting…',
     error: 'Error',
     notFound: 'File not found',
-    tabs: {
-      chat: 'Chat',
-      notes: 'Notes',
-      map: 'Mind Map',
-      trace: 'Trace',
-      compare: 'Compare',
-    },
+    tabs: { chat: 'Chat', notes: 'Notes', map: 'Mind Map', trace: 'Trace', compare: 'Compare' },
     chatPlaceholder: 'Ask the text...',
     chatNeedKey: 'Set DeepSeek API key in Settings',
     chatThinking: 'Thinking…',
@@ -88,11 +87,16 @@ const labels = {
     mapPlaceholder: 'Mind map',
     mapNeedKey: 'Connect DeepSeek to build map',
     comparePlaceholder: 'Compare with another file',
-    compareNeedPick: 'Next phase: pick file from dashboard',
+    compareNeedPick: 'Compare two files side by side',
+    compareButton: 'Start compare',
+    compareTooltip: 'Compare',
     addNote: 'Note',
+    addCitation: 'Add citation',
     copyCitation: 'Copy citation',
     citationCopied: '✓ Citation copied',
+    citationAdded: '✓ Citation added',
     screenshotDone: '✓ Downloaded',
+    citations: 'citations',
   },
   ar: {
     close: 'إغلاق',
@@ -103,13 +107,7 @@ const labels = {
     converting: 'جارٍ التحويل…',
     error: 'خطأ',
     notFound: 'الملف غير موجود',
-    tabs: {
-      chat: 'محادثة',
-      notes: 'ملاحظات',
-      map: 'خريطة',
-      trace: 'تتبع',
-      compare: 'مقارنة',
-    },
+    tabs: { chat: 'محادثة', notes: 'ملاحظات', map: 'خريطة', trace: 'تتبع', compare: 'مقارنة' },
     chatPlaceholder: 'اسأل النص...',
     chatNeedKey: 'أدخل مفتاح DeepSeek في الإعدادات',
     chatThinking: 'يفكر…',
@@ -122,12 +120,17 @@ const labels = {
     traceNext: 'التالي',
     mapPlaceholder: 'خريطة ذهنية',
     mapNeedKey: 'اتصل بـ DeepSeek',
-    comparePlaceholder: 'مقارنة',
-    compareNeedPick: 'المرحلة القادمة',
+    comparePlaceholder: 'مقارنة مع ملف آخر',
+    compareNeedPick: 'قارن ملفين جنباً إلى جنب',
+    compareButton: 'بدء المقارنة',
+    compareTooltip: 'مقارنة',
     addNote: 'ملاحظة',
+    addCitation: 'إضافة استشهاد',
     copyCitation: 'نسخ الاستشهاد',
     citationCopied: '✓ تم النسخ',
+    citationAdded: '✓ تمت الإضافة',
     screenshotDone: '✓ تم التنزيل',
+    citations: 'استشهاد',
   },
 };
 
@@ -150,6 +153,7 @@ export default function FileViewer({
   locale: string;
   onClose: () => void;
 }) {
+  // ===== Stateهای پایه =====
   const [file, setFile] = useState<ManifestFile | null>(null);
   const [rawHtml, setRawHtml] = useState('');
   const [stage, setStage] = useState<'loading' | 'converting' | 'ready' | 'error'>('loading');
@@ -164,9 +168,31 @@ export default function FileViewer({
   const [selectedText, setSelectedText] = useState('');
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; text: string } | null>(null);
   const [toast, setToast] = useState('');
+  const [showComparePicker, setShowComparePicker] = useState(false);
+  const [comparePair, setComparePair] = useState<{ left: PickedFile; right: PickedFile } | null>(null);
+
+  // ===== Stateهای جدید فاز ۶ =====
+  const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [manualCitations, setManualCitations] = useState<Citation[]>([]);
+  const [displayHtml, setDisplayHtml] = useState('');
+  const [traceCountState, setTraceCountState] = useState(0);
+  const [citationCount, setCitationCount] = useState(0);
+  const [activeCitation, setActiveCitation] = useState<ActiveCitation | null>(null);
+  const [showCitationPicker, setShowCitationPicker] = useState(false);
+  const [pendingCitationText, setPendingCitationText] = useState('');
+
+  // ===== Refs =====
   const contentRef = useRef<HTMLDivElement>(null);
+  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const t = labels[locale as keyof typeof labels] || labels.fa;
 
+  // ===== useEffect 1: بارگذاری manifest =====
+  useEffect(() => {
+    loadManifest().then(setManifest);
+  }, []);
+
+  // ===== useEffect 2: بارگذاری فایل =====
   useEffect(() => {
     let cancelled = false;
     setStage('loading');
@@ -175,8 +201,8 @@ export default function FileViewer({
     setChatMessages([]);
 
     (async () => {
-      const manifest = await loadManifest();
-      const found = manifest[path]?.files.find(
+      const loadedManifest = await loadManifest();
+      const found = loadedManifest[path]?.files.find(
         (f) => f.number === fileId || f.fileName === fileId
       );
       if (!found) {
@@ -213,23 +239,40 @@ export default function FileViewer({
     };
   }, [path, fileId]);
 
+  // ===== useEffect 3: بارگذاری manual citations =====
+  useEffect(() => {
+    if (!file) return;
+    getCitationsForFile(file.number).then(setManualCitations);
+  }, [file]);
+
+  // ===== useEffect 4: Escape handler =====
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (contextMenu) setContextMenu(null);
-        else onClose();
+        if (comparePair) return;
+        if (showComparePicker) return;
+        if (showCitationPicker) return;
+        if (activeCitation) {
+          setActiveCitation(null);
+          return;
+        }
+        if (contextMenu) {
+          setContextMenu(null);
+          return;
+        }
+        onClose();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, contextMenu]);
+  }, [onClose, contextMenu, comparePair, showComparePicker, showCitationPicker, activeCitation]);
 
-  // Reset currentMatch when traceQuery changes
+  // ===== useEffect 5: reset currentMatch =====
   useEffect(() => {
     setCurrentMatch(0);
   }, [traceQuery]);
 
-  // Scroll to active match
+  // ===== useEffect 6: scroll to active match =====
   useEffect(() => {
     if (!traceQuery.trim()) return;
     const marks = contentRef.current?.querySelectorAll('mark.trace-match');
@@ -256,20 +299,64 @@ export default function FileViewer({
     marks[safeIndex]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [currentMatch, traceQuery]);
 
-  const { displayHtml, traceCount } = useMemo(() => {
-    if (!traceQuery.trim() || !rawHtml) return { displayHtml: rawHtml, traceCount: 0 };
-    const escaped = traceQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(${escaped})`, 'gi');
-    const count = (rawHtml.match(regex) || []).length;
-    return {
-      displayHtml: rawHtml.replace(
-        regex,
-        '<mark class="trace-match bg-yellow-300 dark:bg-yellow-600 px-0.5 rounded">$1</mark>'
-      ),
-      traceCount: count,
-    };
-  }, [rawHtml, traceQuery]);
+  // ===== useEffect 7: پردازش HTML (جایگزین useMemo قدیمی) =====
+  useEffect(() => {
+    if (!rawHtml || !manifest) {
+      setDisplayHtml(rawHtml);
+      setTraceCountState(0);
+      setCitationCount(0);
+      return;
+    }
+    const result = processHtml(rawHtml, manifest, manualCitations, traceQuery, locale);
+    setDisplayHtml(result.html);
+    setTraceCountState(result.traceCount);
+    setCitationCount(result.citationCount);
+  }, [rawHtml, manifest, manualCitations, traceQuery, locale]);
 
+  // ===== useEffect 8: hover روی citation chips =====
+  useEffect(() => {
+    const container = contentRef.current;
+    if (!container) return;
+
+    const handleMouseOver = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const chip = target.closest('.citation-chip') as HTMLElement | null;
+      if (!chip) return;
+
+      const rect = chip.getBoundingClientRect();
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+
+      setActiveCitation({
+        id: chip.dataset.citationId || '',
+        kind: (chip.dataset.citationKind as 'auto' | 'manual') || 'auto',
+        number: chip.dataset.citationNumber || '',
+        label: chip.dataset.citationLabel || '',
+        folderLabel: chip.dataset.citationFolder || '',
+        url: chip.dataset.citationUrl || '',
+        fileName: chip.dataset.citationFilename || '',
+        x: Math.min(rect.left, window.innerWidth - 360),
+        y: rect.bottom + 8,
+      });
+    };
+
+    const handleMouseOut = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const chip = target.closest('.citation-chip');
+      if (!chip) return;
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      hideTimeoutRef.current = setTimeout(() => setActiveCitation(null), 250);
+    };
+
+    container.addEventListener('mouseover', handleMouseOver);
+    container.addEventListener('mouseout', handleMouseOut);
+
+    return () => {
+      container.removeEventListener('mouseover', handleMouseOver);
+      container.removeEventListener('mouseout', handleMouseOut);
+    };
+  }, [displayHtml]);
+
+  // ===== Text Selection Handler =====
   const handleTextSelect = () => {
     setTimeout(() => {
       const sel = window.getSelection();
@@ -288,6 +375,7 @@ export default function FileViewer({
     }, 10);
   };
 
+  // ===== Chat Handler =====
   const handleChatSend = async () => {
     if (!chatInput.trim() || chatLoading) return;
     if (!getApiKey()) {
@@ -347,6 +435,7 @@ export default function FileViewer({
     }
   };
 
+  // ===== Screenshot =====
   const handleScreenshot = async () => {
     if (!contentRef.current) return;
     try {
@@ -366,6 +455,7 @@ export default function FileViewer({
     }
   };
 
+  // ===== Context Menu Handlers =====
   const handleContextAddNote = () => {
     if (!contextMenu) return;
     setSelectedText(contextMenu.text);
@@ -382,6 +472,65 @@ export default function FileViewer({
     setContextMenu(null);
   };
 
+  const handleContextAddCitation = () => {
+    if (!contextMenu) return;
+    setPendingCitationText(contextMenu.text);
+    setShowCitationPicker(true);
+    setContextMenu(null);
+  };
+
+  // ===== Citation Picker Handler =====
+  const handleCitationPick = async (files: PickedFile[]) => {
+    if (files.length === 0 || !file) {
+      setShowCitationPicker(false);
+      return;
+    }
+    const target = files[0];
+    setShowCitationPicker(false);
+
+    await addCitation({
+      type: 'manual',
+      sourceFileId: file.number,
+      sourceFilePath: path,
+      sourceText: pendingCitationText,
+      targetFileNumber: target.number,
+      targetFilePath: target.path,
+      targetLabel: target.label,
+      targetFileName: target.fileName,
+      targetUrl: target.url,
+    });
+
+    const updated = await getCitationsForFile(file.number);
+    setManualCitations(updated);
+    setPendingCitationText('');
+    setToast(t.citationAdded);
+    setTimeout(() => setToast(''), 2000);
+  };
+
+  // ===== Compare Handlers =====
+  const openComparePicker = () => setShowComparePicker(true);
+
+  const handleComparePick = async (files: PickedFile[]) => {
+    if (files.length === 0 || !file) {
+      setShowComparePicker(false);
+      return;
+    }
+    const loadedManifest = await loadManifest();
+    const folder = loadedManifest[path];
+    const leftFile: PickedFile = {
+      path,
+      folderLabel: folder?.label || file.label,
+      number: file.number,
+      label: file.label,
+      fileName: file.fileName,
+      sizeBytes: file.sizeBytes,
+      url: file.url,
+    };
+    setComparePair({ left: leftFile, right: files[0] });
+    setShowComparePicker(false);
+  };
+
+  // ===== Render =====
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-2 backdrop-blur-sm sm:p-4 print:static print:bg-white print:p-0 print:backdrop-blur-none"
@@ -408,6 +557,11 @@ export default function FileViewer({
                   <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                     {file.label}
                   </span>
+                  {citationCount > 0 && (
+                    <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+                      🔗 {citationCount} {t.citations}
+                    </span>
+                  )}
                 </div>
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   {formatBytes(file.sizeBytes)} · {file.type.toUpperCase()}
@@ -439,6 +593,27 @@ export default function FileViewer({
               >
                 <Download size={14} />
               </a>
+            )}
+            {file && (
+              <button
+                onClick={openComparePicker}
+                title={t.compareTooltip}
+                className="rounded-md border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <GitCompare size={14} />
+              </button>
+            )}
+            {file && (
+              <ShareMenu
+                context={{
+                  locale,
+                  path,
+                  fileNumber: file.number,
+                  fileLabel: file.label,
+                  fileName: file.fileName,
+                  highlight: traceQuery || undefined,
+                }}
+              />
             )}
           </div>
         </div>
@@ -570,13 +745,7 @@ export default function FileViewer({
 
               {/* MAP */}
               {activeTab === 'map' && (
-                <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
-                  <Map size={32} className="text-purple-500" />
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                    {t.mapPlaceholder}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.mapNeedKey}</p>
-                </div>
+                <MindMapDynamic rawHtml={rawHtml} locale={locale} onNodeClick={setTraceQuery} />
               )}
 
               {/* TRACE */}
@@ -598,11 +767,11 @@ export default function FileViewer({
 
                   {traceQuery && (
                     <>
-                      {traceCount > 0 ? (
+                      {traceCountState > 0 ? (
                         <>
                           <div className="mt-2 flex items-center justify-between rounded-md border border-purple-300 bg-purple-50 px-2 py-1.5 dark:border-purple-800 dark:bg-purple-950/50">
                             <span className="text-xs font-medium text-purple-700 dark:text-purple-300">
-                              {traceCount} {t.traceResults}
+                              {traceCountState} {t.traceResults}
                             </span>
                             <div className="flex items-center gap-1">
                               <button
@@ -614,13 +783,13 @@ export default function FileViewer({
                                 <ChevronUp size={14} />
                               </button>
                               <span className="min-w-[42px] text-center text-xs font-bold text-purple-700 dark:text-purple-300">
-                                {Math.min(currentMatch, traceCount - 1) + 1} / {traceCount}
+                                {Math.min(currentMatch, traceCountState - 1) + 1} / {traceCountState}
                               </span>
                               <button
                                 onClick={() =>
-                                  setCurrentMatch((m) => Math.min(traceCount - 1, m + 1))
+                                  setCurrentMatch((m) => Math.min(traceCountState - 1, m + 1))
                                 }
-                                disabled={currentMatch >= traceCount - 1}
+                                disabled={currentMatch >= traceCountState - 1}
                                 className="rounded p-1 text-purple-700 transition hover:bg-purple-100 disabled:cursor-not-allowed disabled:opacity-30 dark:text-purple-300 dark:hover:bg-purple-900"
                                 title={t.traceNext}
                               >
@@ -658,6 +827,13 @@ export default function FileViewer({
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {t.compareNeedPick}
                   </p>
+                  <button
+                    onClick={openComparePicker}
+                    disabled={!file}
+                    className="mt-2 flex items-center gap-1.5 rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <GitCompare size={14} /> {t.compareButton}
+                  </button>
                 </div>
               )}
             </div>
@@ -681,6 +857,12 @@ export default function FileViewer({
               <StickyNote size={12} /> {t.addNote}
             </button>
             <button
+              onClick={handleContextAddCitation}
+              className="flex items-center gap-1 rounded px-2 py-1.5 text-xs text-white hover:bg-slate-700"
+            >
+              <Quote size={12} /> {t.addCitation}
+            </button>
+            <button
               onClick={handleContextCopyCitation}
               className="flex items-center gap-1 rounded px-2 py-1.5 text-xs text-white hover:bg-slate-700"
             >
@@ -688,7 +870,60 @@ export default function FileViewer({
             </button>
           </div>
         )}
+
+        {/* Citation Popover */}
+        {activeCitation && (
+          <CitationPopover
+            citation={activeCitation}
+            onClose={() => setActiveCitation(null)}
+            onHoverChange={(hovering) => {
+              if (hovering) {
+                if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+              } else {
+                if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+                hideTimeoutRef.current = setTimeout(() => setActiveCitation(null), 250);
+              }
+            }}
+            locale={locale}
+          />
+        )}
+
+        {/* Citation Picker */}
+        {showCitationPicker && (
+          <FilePickerModal
+            locale={locale}
+            initialSelected={[]}
+            onApply={handleCitationPick}
+            onClose={() => setShowCitationPicker(false)}
+            singleSelect
+          />
+        )}
+
+        {/* Compare Picker */}
+        {showComparePicker && (
+          <FilePickerModal
+            locale={locale}
+            initialSelected={[]}
+            onApply={handleComparePick}
+            onClose={() => setShowComparePicker(false)}
+            singleSelect
+          />
+        )}
+
+        {/* SplitView */}
+        {comparePair && (
+          <SplitView
+            locale={locale}
+            initialLeft={comparePair.left}
+            initialRight={comparePair.right}
+            onClose={() => setComparePair(null)}
+          />
+        )}
       </div>
     </div>
   );
 }
+
+// ===== Dynamic import برای MindMap (چون ReactFlow نیاز به client دارد) =====
+import dynamic from 'next/dynamic';
+const MindMapDynamic = dynamic(() => import('./MindMap'), { ssr: false });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { loadManifest, formatBytes, type ManifestFolder } from '@/lib/manifest';
+import ShareMenu from './ShareMenu';
 
 const labels = {
   fa: {
@@ -35,7 +36,16 @@ const labels = {
 
 function DocIcon({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <polyline points="14 2 14 8 20 8" />
       <line x1="16" y1="13" x2="8" y2="13" />
@@ -83,7 +93,10 @@ export default function FileList({
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 dark:border-slate-800 dark:bg-slate-900">
         <p className="text-slate-600 dark:text-slate-400">{t.notFound}</p>
-        <p className="mt-3 inline-block rounded bg-slate-100 px-3 py-1 font-mono text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400" dir="ltr">
+        <p
+          className="mt-3 inline-block rounded bg-slate-100 px-3 py-1 font-mono text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+          dir="ltr"
+        >
           /{path}
         </p>
       </div>
@@ -126,7 +139,11 @@ export default function FileList({
                   <h3 className="mt-2 text-base font-semibold leading-snug text-slate-900 dark:text-white">
                     {f.label}
                   </h3>
-                  <p className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400" dir="ltr" title={f.fileName}>
+                  <p
+                    className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400"
+                    dir="ltr"
+                    title={f.fileName}
+                  >
                     {f.fileName}
                   </p>
                 </div>
@@ -151,7 +168,16 @@ export default function FileList({
                   onClick={() => onPreview(f.number)}
                   className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
@@ -162,7 +188,16 @@ export default function FileList({
                   download
                   className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                     <polyline points="7 10 12 15 17 10" />
                     <line x1="12" y1="15" x2="12" y2="3" />
@@ -175,6 +210,15 @@ export default function FileList({
                 >
                   {copied === f.number ? t.copied : t.copyLink}
                 </button>
+                <ShareMenu
+                  context={{
+                    locale,
+                    path,
+                    fileNumber: f.number,
+                    fileLabel: f.label,
+                    fileName: f.fileName,
+                  }}
+                />
               </div>
             </div>
           </li>

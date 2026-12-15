@@ -5,6 +5,9 @@ import FileList from './FileList';
 import FileViewer from './FileViewer';
 import SearchPage from './SearchPage';
 import SettingsPage from './SettingsPage';
+import TracePage from './TracePage';
+import CitationsPage from './CitationsPage';
+import RagChat from './RagChat';
 
 export default function SlugContent({ slug, locale }: { slug: string[]; locale: string }) {
   const path = slug.join('/');
@@ -38,12 +41,23 @@ export default function SlugContent({ slug, locale }: { slug: string[]; locale: 
     window.history.pushState({}, '', url.toString());
   };
 
-  // مسیر تنظیمات
   if (slug.length === 1 && slug[0] === 'settings') {
     return <SettingsPage locale={locale} />;
   }
 
-  // مسیر جستجو
+  if (slug.length === 1 && slug[0] === 'citations') {
+    return <CitationsPage locale={locale} />;
+  }
+
+  // 🆕 RAG Chat
+  if (slug[0] === 'chat' && slug[1] === 'rag') {
+    return <RagChat locale={locale} />;
+  }
+
+  if (slug[0] === 'search' && slug[1] === 'trace') {
+    return <TracePage locale={locale} />;
+  }
+
   if (slug[0] === 'search' && slug[1]) {
     const mode = slug[1] as 'semantic' | 'keyword' | 'hybrid';
     if (['semantic', 'keyword', 'hybrid'].includes(mode)) {

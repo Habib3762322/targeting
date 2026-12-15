@@ -32,6 +32,7 @@
     "semanticSearch": "Semantic Search",
     "keywordSearch": "Keyword Search",
     "hybridSearch": "Hybrid Search",
+    "traceSearch": "Concept Trace",
     "chat": "Chat",
     "chatRag": "Chat with Sources",
     "chatDeepSeek": "Deep Analysis (DeepSeek)",
