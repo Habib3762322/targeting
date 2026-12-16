@@ -83,7 +83,7 @@ function findOccurrences(text: string, query: string): number[] {
     if (found === -1) break;
     positions.push(found);
     idx = found + Math.max(1, lowerQuery.length);
-    if (positions.length > 50) break;
+    if (positions.length > 150) break;
   }
   return positions;
 }
@@ -170,7 +170,7 @@ export async function traceInFiles(
       allPositionsByFile.push({ text, positions });
 
       const author = deriveAuthor(f.path);
-      const matches: TraceMatch[] = positions.slice(0, 20).map((pos, idx) => {
+      const matches: TraceMatch[] = positions.slice(0, 100).map((pos, idx) => {
         const { before, snippet, after } = makeSnippet(text, pos, query.length);
         return {
           snippet: snippet,

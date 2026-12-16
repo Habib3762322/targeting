@@ -16,7 +16,13 @@ const COLOR_MAP = {
   purple: 'from-purple-500 to-purple-600',
 };
 
-export default function BarChart({ items }: { items: BarItem[] }) {
+export default function BarChart({
+  items,
+  onItemClick,
+}: {
+  items: BarItem[];
+  onItemClick?: (item: BarItem) => void;
+}) {
   if (items.length === 0) return null;
 
   return (
@@ -24,14 +30,15 @@ export default function BarChart({ items }: { items: BarItem[] }) {
       {items.map((item, i) => {
         const pct = item.maxValue > 0 ? (item.value / item.maxValue) * 100 : 0;
         return (
-          <div key={i}>
+          <div
+            key={i}
+            onClick={() => onItemClick?.(item)}
+            className={onItemClick ? 'cursor-pointer rounded-md p-1 transition hover:bg-slate-50 dark:hover:bg-slate-800' : ''}
+          >
             <div className="mb-1 flex items-center justify-between text-xs">
-              <span className="truncate font-medium text-slate-700 dark:text-slate-300">
-                {item.label}
-              </span>
+              <span className="truncate font-medium text-slate-700 dark:text-slate-300">{item.label}</span>
               <span className="ms-2 shrink-0 font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                {item.value}
-                {item.suffix || ''}
+                {item.value}{item.suffix || ''}
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">

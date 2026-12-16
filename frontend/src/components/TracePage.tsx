@@ -128,6 +128,7 @@ export default function TracePage({ locale }: { locale: string }) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ loaded: number; total: number; label: string } | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+    const [filterAuthor, setFilterAuthor] = useState<string | null>(null);
 
   const handlePickApply = (files: PickedFile[]) => {
     setSelectedFiles(files);
@@ -143,15 +144,18 @@ export default function TracePage({ locale }: { locale: string }) {
     setResult(null);
   };
 
-  const handleSearch = async () => {
-    if (!query.trim() || selectedFiles.length === 0 || running) return;
+  const handleSearch = async (overrideQuery?: string) => {
+  const q = (overrideQuery !== undefined ? overrideQuery : query).trim();
+  if (!q || selectedFiles.length === 0 || running) return;
+  if (overrideQuery !== undefined) setQuery(overrideQuery);
+  setFilterAuthor(null);
     setRunning(true);
     setResult(null);
     setProgress({ loaded: 0, total: selectedFiles.length, label: '' });
     setExpandedGroups(new Set());
 
     try {
-      const res = await traceInFiles(query.trim(), selectedFiles, (loaded, total, label) => {
+      const res = await traceInFiles(q, selectedFiles, (loaded, total, label) => {
         setProgress({ loaded, total, label });
       });
       setResult(res);
@@ -285,8 +289,8 @@ ${groupsHtml}
               className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pe-3 ps-9 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-200 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
-          <button
-            onClick={handleSearch}
+                    <button
+            onClick={() => handleSearch()}
             disabled={!query.trim() || selectedFiles.length === 0 || running}
             className="flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50"
           >
@@ -392,8 +396,22 @@ ${groupsHtml}
               </div>
             )}
 
-            <div className="space-y-3">
-              {result.groups.map((g) => (
+            {filterAuthor && (
+  <div className="mb-2 flex items-center gap-2 rounded-md border border-purple-300 bg-purple-50 px-3 py-1.5 text-xs dark:border-purple-700 dark:bg-purple-950/40">
+    <span className="font-medium text-purple-700 dark:text-purple-300">فیلتر: {filterAuthor}</span>
+    <button
+      onClick={() => setFilterAuthor(null)}
+      className="ms-auto rounded p-0.5 text-purple-600 hover:bg-purple-200 dark:hover:bg-purple-900"
+    >
+      ✕
+    </button>
+  </div>
+)}
+
+<div className="space-y-3">
+  {result.groups
+    .filter((g) => !filterAuthor || g.author.includes(filterAuthor))
+    .map((g) => (
                 <GroupCard
                   key={g.fileNumber}
                   group={g}
@@ -417,16 +435,19 @@ ${groupsHtml}
                 <h3 className="mb-2 text-xs font-bold text-slate-900 dark:text-white">
                   📊 {t.frequency}
                 </h3>
-                <BarChart items={barItems} />
+                <BarChart items={barItems} onItemClick={(item) => setFilterAuthor(item.label)} />
               </div>
             )}
             {result.relatedConcepts.length > 0 && (
               <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
                 <RelatedConcepts
-                  concepts={result.relatedConcepts}
-                  onSelect={(w) => setQuery(w)}
-                  locale={locale}
-                />
+  concepts={result.relatedConcepts}
+  onSelect={(w) => {
+    setQuery(w);
+    handleSearch(w);
+  }}
+  locale={locale}
+/>
               </div>
             )}
             <SearchHistoryPanel
@@ -513,11 +534,11 @@ function GroupCard({
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <a
-                  href={`/${locale}/${g.path}/?file=${encodeURIComponent(g.fileNumber)}`}
-                  className="flex items-center gap-1 rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
-                >
-                  <ExternalLink size={10} /> {t.open}
-                </a>
+  href={`/${locale}/${g.path}/?file=${encodeURIComponent(g.fileNumber)}&highlight=${encodeURIComponent(m.snippet)}`}
+  className="flex items-center gap-1 rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+>
+  <ExternalLink size={10} /> {t.open}
+</a>
                 <ShareMenu
                   context={{
                     locale,

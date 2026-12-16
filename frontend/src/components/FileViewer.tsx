@@ -191,6 +191,15 @@ export default function FileViewer({
   useEffect(() => {
     loadManifest().then(setManifest);
   }, []);
+// 🆕 خواندن highlight از URL (برای پرش از TracePage)
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const highlight = params.get('highlight');
+  if (highlight) {
+    setTraceQuery(highlight);
+    setActiveTab('trace');
+  }
+}, []);
 
   // ===== useEffect 2: بارگذاری فایل =====
   useEffect(() => {
@@ -297,7 +306,7 @@ export default function FileViewer({
     });
 
     marks[safeIndex]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [currentMatch, traceQuery]);
+    }, [currentMatch, traceQuery, displayHtml]);
 
   // ===== useEffect 7: پردازش HTML (جایگزین useMemo قدیمی) =====
   useEffect(() => {

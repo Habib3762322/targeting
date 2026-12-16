@@ -205,5 +205,6 @@ export const navConfig: NavItem[] = [
     ],
   },
   { key: 'citations', href: '/citations' },
+  { key: 'guide', href: '/guide' },
   { key: 'settings', href: '/settings' },
 ];

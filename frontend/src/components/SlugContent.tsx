@@ -8,6 +8,7 @@ import SettingsPage from './SettingsPage';
 import TracePage from './TracePage';
 import CitationsPage from './CitationsPage';
 import RagChat from './RagChat';
+import GuidePage from './GuidePage';
 
 export default function SlugContent({ slug, locale }: { slug: string[]; locale: string }) {
   const path = slug.join('/');
@@ -49,7 +50,11 @@ export default function SlugContent({ slug, locale }: { slug: string[]; locale: 
     return <CitationsPage locale={locale} />;
   }
 
-  // 🆕 RAG Chat
+  if (slug.length === 1 && slug[0] === 'guide') {
+    return <GuidePage locale={locale} />;
+  }
+
+  // RAG Chat
   if (slug[0] === 'chat' && slug[1] === 'rag') {
     return <RagChat locale={locale} />;
   }
