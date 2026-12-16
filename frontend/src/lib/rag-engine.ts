@@ -1,5 +1,12 @@
 import Fuse from 'fuse.js';
 import { chatWithDeepSeek } from './deepseek';
+import {
+  analyzeQuestion,
+  buildRewrittenQueries,
+  boostChunksByType,
+  type QuestionAnalysis,
+  type QuestionType,
+} from './rag-strategies';
 
 export type RagMode = 'quick' | 'balanced' | 'full';
 
@@ -37,6 +44,8 @@ export type RagAnswer = {
   mode: RagMode;
   chunksAnalyzed: number;
   durationMs: number;
+  analysis: QuestionAnalysis;
+  retrievalLoop: number;
 };
 
 const MODE_TOPK: Record<RagMode, number> = {
@@ -83,7 +92,19 @@ export function invalidateCache() {
   fuseCache = null;
 }
 
-function buildSystemPrompt(context: string): string {
+function buildSystemPrompt(
+  context: string,
+  analysis: QuestionAnalysis
+): string {
+  const typeInstructions: Record<QuestionType, string> = {
+    definition: `نوع سؤال: «تعریف». کاربر به دنبال تعریف یک اصطلاح یا مفهوم است. پاسخ را با تعریف دقیق (از زبان منابع) شروع کنید، سپس توضیح بیشتر بدهید.`,
+    evidence: `نوع سؤال: «ادله». کاربر به دنبال ادله و مستندات (آیات، روایات، اجماع) است. پاسخ را با ادله شرعی (به ترتیب: قرآن، سنت، اجماع، عقل) شروع کنید.`,
+    author: `نوع سؤال: «نظر نویسنده». کاربر به دنبال دیدگاه یک فقیه یا نویسنده خاص است. نظر آن نویسنده را با ذکر نام او و منابعش بیاورید. اگر چند نویسنده در منابع ذکر شده، تفکیک کنید.`,
+    comparison: `نوع سؤال: «مقایسه». کاربر می‌خواهد دو یا چند دیدگاه را مقایسه کند. پاسخ را به صورت مقایسه‌ای ساختارمند بنویسید: ابتدا دیدگاه اول، سپس دیدگاه دوم، سپس نقاط اشتراک و اختلاف.`,
+    conditions: `نوع سؤال: «شرایط». کاربر به دنبال شرایط و مقدمات یک حکم یا موضوع است. شرایط را به صورت فهرست شماره‌گذاری شده بیاورید.`,
+    general: `نوع سؤال: «عمومی». پاسخ را جامع و ساختارمند ارائه بدهید.`,
+  };
+
   return `شما یک دستیار پژوهشی متخصص فقه و حقوق هستید.
 
 وظیفه: فقط و فقط بر اساس منابع زیر به سؤال کاربر پاسخ دهید.
@@ -94,6 +115,9 @@ function buildSystemPrompt(context: string): string {
 3. پاسخ را به فارسی معیار و روان بنویسید.
 4. ساختار پاسخ را واضح و منظم نگه دارید.
 5. اگر چند منبع مختلف به موضوع پرداخته‌اند، دیدگاه‌ها را مقایسه کنید.
+
+**راهنمای نوع سؤال:**
+${typeInstructions[analysis.type]}
 
 === منابع ===
 ${context}
@@ -109,7 +133,9 @@ function buildContext(chunks: Chunk[]): string {
     .join('\n\n---\n\n');
 }
 
-function groupSources(scoredChunks: Array<{ item: Chunk; score?: number }>): RagSource[] {
+function groupSources(
+  scoredChunks: Array<{ item: Chunk; score?: number }>
+): RagSource[] {
   const map = new Map<string, RagSource>();
   for (const r of scoredChunks) {
     const key = r.item.fileNumber;
@@ -156,8 +182,37 @@ export async function askRag(
   const fuse = getFuse();
   if (!fuse) throw new Error('Fuse.js قابل راه‌اندازی نیست');
 
+  // ===== مرحله ۱: تحلیل سؤال =====
+  const analysis = analyzeQuestion(query);
   const topK = MODE_TOPK[mode];
-  const searchResults = fuse.search(query).slice(0, topK);
+
+  // ===== مرحله ۲: جستجوی اولیه =====
+  let searchResults = fuse.search(query).slice(0, topK);
+  let retrievalLoop = 1;
+
+  // ===== مرحله ۳: حلقه بازیابی — اگر نتیجه کم بود =====
+  const isLowQuality =
+    searchResults.length < 3 ||
+    (searchResults[0]?.score !== undefined && searchResults[0].score > 0.6);
+
+  if (isLowQuality) {
+    const rewrites = buildRewrittenQueries(analysis);
+    const seen = new Set(searchResults.map((r) => r.item.id));
+
+    for (let i = 1; i < rewrites.length && searchResults.length < topK; i++) {
+      retrievalLoop = i + 1;
+      const more = fuse
+        .search(rewrites[i])
+        .slice(0, Math.ceil(topK / 2));
+
+      for (const r of more) {
+        if (!seen.has(r.item.id) && searchResults.length < topK) {
+          searchResults.push(r);
+          seen.add(r.item.id);
+        }
+      }
+    }
+  }
 
   if (searchResults.length === 0) {
     return {
@@ -166,32 +221,57 @@ export async function askRag(
       mode,
       chunksAnalyzed: 0,
       durationMs: Math.round(performance.now() - startTime),
+      analysis,
+      retrievalLoop,
     };
   }
 
-  const context = buildContext(searchResults.map((r) => r.item));
-  const systemPrompt = buildSystemPrompt(context);
+  // ===== مرحله ۴: وزن‌دهی هوشمند بر اساس نوع سؤال =====
+  const rawChunks = searchResults.map((r) => r.item);
+  const boostedChunks = boostChunksByType(rawChunks, analysis);
+  const finalChunks = boostedChunks.slice(0, topK);
 
-  const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+  // ===== مرحله ۵: ساخت context و prompt =====
+  const context = buildContext(finalChunks);
+  const systemPrompt = buildSystemPrompt(context, analysis);
+
+  const messages: Array<{
+    role: 'system' | 'user' | 'assistant';
+    content: string;
+  }> = [
     { role: 'system', content: systemPrompt },
     ...history.slice(-6),
     { role: 'user', content: query },
   ];
 
+  // ===== مرحله ۶: پاسخ DeepSeek =====
   let fullText = '';
   await chatWithDeepSeek(messages, (chunk) => {
     fullText = chunk;
     onChunk(chunk);
   });
 
-  const sources = groupSources(searchResults);
+  // ===== مرحله ۷: منابع استفاده‌شده =====
+  // Reorder searchResults بر اساس finalChunks تا sources هم همان ترتیب را داشته باشند
+  const chunkScoreMap = new Map<string, number>();
+  for (const r of searchResults) {
+    chunkScoreMap.set(r.item.id, r.score ?? 0);
+  }
+  const orderedForSources = finalChunks.map((c) => ({
+    item: c,
+    score: chunkScoreMap.get(c.id),
+  }));
+
+  const sources = groupSources(orderedForSources);
 
   return {
     text: fullText,
     sources,
     mode,
-    chunksAnalyzed: searchResults.length,
+    chunksAnalyzed: finalChunks.length,
     durationMs: Math.round(performance.now() - startTime),
+    analysis,
+    retrievalLoop,
   };
 }
 

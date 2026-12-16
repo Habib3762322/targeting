@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   Background,
@@ -16,19 +16,9 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import dagre from '@dagrejs/dagre';
 import {
-  Sparkles,
-  Download,
-  Loader2,
-  RotateCcw,
-  AlertCircle,
-  Key,
-  Info,
-  Clock,
-  Zap,
-  Gauge,
-  Rocket,
+  Sparkles, Download, Loader2, RotateCcw, AlertCircle, Key, Info,
+  Clock, Zap, Gauge, Rocket, Search, Save, Upload, Filter, Image as ImageIcon,
 } from 'lucide-react';
 import {
   extractMindMap,
@@ -37,6 +27,8 @@ import {
   type ExtractMode,
   type ExtractProgress,
 } from '@/lib/mindmap';
+import { applyLayout, type LayoutMode } from '@/lib/mindmap-layouts';
+import { saveLayout, loadLayout } from '@/lib/mindmap-storage';
 import { getApiKey } from '@/lib/deepseek';
 
 const TYPE_COLORS: Record<MindMapNodeType, string> = {
@@ -65,8 +57,8 @@ const TYPE_LABELS_FA: Record<MindMapNodeType, string> = {
 
 const MODE_LABELS = {
   fa: {
-    quick: { name: 'سریع', desc: '۱۰ بخش نمونه', time: '~۱ دقیقه', icon: Zap },
-    balanced: { name: 'متعادل', desc: '۲۰ بخش نمونه', time: '~۲ دقیقه', icon: Gauge },
+    quick: { name: 'سریع', desc: '۱۰ بخش', time: '~۱ دقیقه', icon: Zap },
+    balanced: { name: 'متعادل', desc: '۲۰ بخش', time: '~۲ دقیقه', icon: Gauge },
     full: { name: 'کامل', desc: 'همه بخش‌ها', time: '~۵-۱۰ دقیقه', icon: Rocket },
   },
   en: {
@@ -81,14 +73,21 @@ const MODE_LABELS = {
   },
 };
 
+const LAYOUT_LABELS = {
+  fa: { tree: 'درختی', radial: 'دایره‌ای', grid: 'شبکه‌ای' },
+  en: { tree: 'Tree', radial: 'Radial', grid: 'Grid' },
+  ar: { tree: 'شجري', radial: 'دائري', grid: 'شبكي' },
+};
+
 const UI_LABELS = {
   fa: {
     extract: 'استخراج نقشه ذهنی',
-    extracting: 'در حال استخراج با DeepSeek…',
+    extracting: 'در حال استخراج…',
     retry: 'تلاش مجدد',
     reset: 'پاک کردن',
-    exportPng: 'خروجی PNG',
-    needKey: 'برای استخراج نقشه ذهنی، کلید DeepSeek را در تنظیمات وارد کنید',
+    exportPng: 'PNG',
+    exportSvg: 'SVG',
+    needKey: 'کلید DeepSeek را در تنظیمات وارد کنید',
     needKeyBtn: 'رفتن به تنظیمات',
     error: 'خطا در استخراج',
     hint: 'روی هر مفهوم کلیک کنید تا در متن فایل هایلایت شود',
@@ -97,23 +96,32 @@ const UI_LABELS = {
     nodes: 'گره',
     edges: 'یال',
     exportDone: '✓ دانلود شد',
-    chooseMode: 'حالت استخراج را انتخاب کنید:',
+    chooseMode: 'حالت استخراج:',
     sampled: 'نمونه‌گیری‌شده',
     fullFile: 'همه بخش‌ها',
-    chars: 'کاراکتر',
     chunks: 'بخش',
     of: 'از',
     eta: 'زمان باقی‌مانده',
     seconds: 'ثانیه',
     merging: 'در حال ادغام…',
     preparing: 'آماده‌سازی…',
+    search: 'جستجو در گره‌ها...',
+    saveLayout: 'ذخیره چیدمان',
+    loadLayout: 'بازیابی چیدمان',
+    layoutSaved: '✓ ذخیره شد',
+    layoutLoaded: '✓ بازیابی شد',
+    noSavedLayout: 'چیدمان ذخیره‌شده‌ای وجود ندارد',
+    layout: 'چیدمان',
+    filter: 'فیلتر',
+    clear: 'پاک',
   },
   en: {
     extract: 'Extract Mind Map',
-    extracting: 'Extracting with DeepSeek…',
+    extracting: 'Extracting…',
     retry: 'Retry',
     reset: 'Clear',
-    exportPng: 'Export PNG',
+    exportPng: 'PNG',
+    exportSvg: 'SVG',
     needKey: 'Set DeepSeek API key in Settings',
     needKeyBtn: 'Go to Settings',
     error: 'Extraction error',
@@ -123,42 +131,59 @@ const UI_LABELS = {
     nodes: 'nodes',
     edges: 'edges',
     exportDone: '✓ Downloaded',
-    chooseMode: 'Choose extraction mode:',
+    chooseMode: 'Extraction mode:',
     sampled: 'sampled',
     fullFile: 'full file',
-    chars: 'chars',
     chunks: 'chunks',
     of: 'of',
     eta: 'ETA',
     seconds: 's',
     merging: 'Merging…',
     preparing: 'Preparing…',
+    search: 'Search nodes...',
+    saveLayout: 'Save layout',
+    loadLayout: 'Load layout',
+    layoutSaved: '✓ Saved',
+    layoutLoaded: '✓ Loaded',
+    noSavedLayout: 'No saved layout',
+    layout: 'Layout',
+    filter: 'Filter',
+    clear: 'Clear',
   },
   ar: {
-    extract: 'استخراج الخريطة الذهنية',
-    extracting: 'جارٍ الاستخراج بـ DeepSeek…',
-    retry: 'إعادة المحاولة',
+    extract: 'استخراج الخريطة',
+    extracting: 'جارٍ الاستخراج…',
+    retry: 'إعادة',
     reset: 'مسح',
-    exportPng: 'تصدير PNG',
-    needKey: 'أدخل مفتاح DeepSeek في الإعدادات',
+    exportPng: 'PNG',
+    exportSvg: 'SVG',
+    needKey: 'أدخل مفتاح DeepSeek',
     needKeyBtn: 'الإعدادات',
-    error: 'خطأ في الاستخراج',
+    error: 'خطأ',
     hint: 'انقر على أي مفهوم لتظليله في النص',
     emptyTitle: 'خريطة المفاهيم',
-    emptyDesc: 'استخرج المفاهيم الرئيسية كرسم بياني بصري',
+    emptyDesc: 'استخرج المفاهيم الرئيسية كرسم بياني',
     nodes: 'عقد',
     edges: 'حواف',
     exportDone: '✓ تم التنزيل',
-    chooseMode: 'اختر وضع الاستخراج:',
+    chooseMode: 'وضع الاستخراج:',
     sampled: 'مأخوذة من عينات',
     fullFile: 'الملف كاملاً',
-    chars: 'حرف',
     chunks: 'جزء',
     of: 'من',
     eta: 'الوقت المتبقي',
     seconds: 'ثانية',
     merging: 'جارٍ الدمج…',
     preparing: 'تحضير…',
+    search: 'ابحث في العقد...',
+    saveLayout: 'حفظ التخطيط',
+    loadLayout: 'تحميل التخطيط',
+    layoutSaved: '✓ تم الحفظ',
+    layoutLoaded: '✓ تم التحميل',
+    noSavedLayout: 'لا يوجد تخطيط محفوظ',
+    layout: 'تخطيط',
+    filter: 'تصفية',
+    clear: 'مسح',
   },
 };
 
@@ -166,7 +191,6 @@ function ConceptNode({ data }: NodeProps) {
   const type = ((data as any).type as MindMapNodeType) || 'concept';
   const onSelect = (data as any).onSelect as (() => void) | undefined;
   const label = String((data as any).label || '');
-
   return (
     <div
       onClick={onSelect}
@@ -182,66 +206,27 @@ function ConceptNode({ data }: NodeProps) {
 }
 
 const NODE_TYPES = { concept: ConceptNode };
-const NODE_WIDTH = 180;
-const NODE_HEIGHT = 64;
-
-function layoutGraph(data: MindMapData): { nodes: Node[]; edges: Edge[] } {
-  const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'TB', nodesep: 50, ranksep: 70, marginx: 30, marginy: 30 });
-  g.setDefaultEdgeLabel(() => ({}));
-
-  for (const node of data.nodes) {
-    g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
-  }
-  for (const edge of data.edges) {
-    g.setEdge(edge.source, edge.target);
-  }
-  dagre.layout(g);
-
-  const nodes: Node[] = data.nodes.map((n) => {
-    const pos = g.node(n.id);
-    return {
-      id: n.id,
-      type: 'concept',
-      position: {
-        x: pos ? pos.x - NODE_WIDTH / 2 : Math.random() * 400,
-        y: pos ? pos.y - NODE_HEIGHT / 2 : Math.random() * 400,
-      },
-      data: { label: n.label, type: n.type },
-    };
-  });
-
-  const edges: Edge[] = data.edges.map((e, i) => ({
-    id: `e${i}`,
-    source: e.source,
-    target: e.target,
-    label: e.label,
-    type: 'smoothstep',
-    markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
-    style: { stroke: '#64748b', strokeWidth: 1.5 },
-    labelStyle: { fontSize: 10, fill: '#94a3b8', fontWeight: 600 },
-    labelBgStyle: { fill: '#1e293b', fillOpacity: 0.9 },
-    labelBgPadding: [6, 3] as [number, number],
-    labelBgBorderRadius: 4,
-  }));
-
-  return { nodes, edges };
-}
 
 export default function MindMap({
   rawHtml,
   locale,
   onNodeClick,
+  fileId = '',
 }: {
   rawHtml: string;
   locale: string;
   onNodeClick?: (label: string) => void;
+  fileId?: string;
 }) {
   const t = UI_LABELS[locale as keyof typeof UI_LABELS] || UI_LABELS.fa;
   const modeLabels = MODE_LABELS[locale as keyof typeof MODE_LABELS] || MODE_LABELS.fa;
+  const layoutLabels = LAYOUT_LABELS[locale as keyof typeof LAYOUT_LABELS] || LAYOUT_LABELS.fa;
 
   const [data, setData] = useState<MindMapData | null>(null);
   const [mode, setMode] = useState<ExtractMode>('full');
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('tree');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<MindMapNodeType | null>(null);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState<ExtractProgress | null>(null);
   const [error, setError] = useState('');
@@ -261,6 +246,22 @@ export default function MindMap({
       .trim();
   }, [rawHtml]);
 
+  const applyLayoutToCurrent = useCallback(
+    (layMode: LayoutMode, d: MindMapData) => {
+      const { nodes: ln, edges: le } = applyLayout(d, layMode);
+      const withHandlers = ln.map((n) => ({
+        ...n,
+        data: {
+          ...(n.data as any),
+          onSelect: () => onNodeClick?.((n.data as any).label),
+        },
+      }));
+      setNodes(withHandlers);
+      setEdges(le);
+    },
+    [onNodeClick, setNodes, setEdges]
+  );
+
   const handleExtract = useCallback(async () => {
     if (!plainText || loading) return;
     setLoading(true);
@@ -269,27 +270,51 @@ export default function MindMap({
     try {
       const result = await extractMindMap(plainText, mode, (p) => setProgress(p));
       setData(result);
-      const { nodes: ln, edges: le } = layoutGraph(result);
-
-      const withHandlers = ln.map((n) => ({
-        ...n,
-        data: {
-          ...(n.data as any),
-          onSelect: () => {
-            const label = (n.data as any).label as string;
-            onNodeClick?.(label);
-          },
-        },
-      }));
-      setNodes(withHandlers);
-      setEdges(le);
+      applyLayoutToCurrent(layoutMode, result);
     } catch (e: any) {
       setError(e.message || 'خطای ناشناخته');
     } finally {
       setLoading(false);
       setProgress(null);
     }
-  }, [plainText, loading, mode, onNodeClick, setNodes, setEdges]);
+  }, [plainText, loading, mode, layoutMode, applyLayoutToCurrent]);
+
+  // Apply layout when layoutMode changes (only if data exists)
+  useEffect(() => {
+    if (data && nodes.length > 0) {
+      applyLayoutToCurrent(layoutMode, data);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layoutMode]);
+
+  // Search + Type Filter styling
+  useEffect(() => {
+    setNodes((prev) =>
+      prev.map((n) => {
+        let dimmed = false;
+        let highlighted = false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const label = String((n.data as any).label || '');
+          if (label.toLowerCase().includes(q)) highlighted = true;
+          else dimmed = true;
+        }
+        if (typeFilter) {
+          const matches = (n.data as any).type === typeFilter;
+          if (!matches) dimmed = true;
+        }
+        const style: any = {};
+        if (highlighted) {
+          style.boxShadow = '0 0 0 3px #f59e0b';
+          style.borderRadius = '12px';
+        }
+        if (dimmed && !highlighted) {
+          style.opacity = 0.15;
+        }
+        return { ...n, style };
+      })
+    );
+  }, [searchQuery, typeFilter, setNodes]);
 
   const handleReset = () => {
     setData(null);
@@ -297,6 +322,49 @@ export default function MindMap({
     setProgress(null);
     setNodes([]);
     setEdges([]);
+    setSearchQuery('');
+    setTypeFilter(null);
+    setLayoutMode('tree');
+  };
+
+  const handleSaveLayout = async () => {
+    if (!fileId || !data) return;
+    const positions: Record<string, { x: number; y: number }> = {};
+    nodes.forEach((n) => {
+      positions[n.id] = { x: n.position.x, y: n.position.y };
+    });
+    try {
+      await saveLayout({
+        fileId,
+        mode: layoutMode,
+        positions,
+        savedAt: Date.now(),
+      });
+      setToast(t.layoutSaved);
+      setTimeout(() => setToast(''), 2000);
+    } catch (e: any) {
+      alert('خطا در ذخیره: ' + e.message);
+    }
+  };
+
+  const handleLoadLayout = async () => {
+    if (!fileId) return;
+    const saved = await loadLayout(fileId);
+    if (!saved) {
+      alert(t.noSavedLayout);
+      return;
+    }
+    if (saved.mode !== 'custom') {
+      setLayoutMode(saved.mode);
+    }
+    setNodes((prev) =>
+      prev.map((n) => ({
+        ...n,
+        position: saved.positions[n.id] || n.position,
+      }))
+    );
+    setToast(t.layoutLoaded);
+    setTimeout(() => setToast(''), 2000);
   };
 
   const handleExportPng = async () => {
@@ -305,7 +373,6 @@ export default function MindMap({
       const { toPng } = await import('html-to-image');
       const flowEl = flowRef.current.querySelector('.react-flow') as HTMLElement;
       if (!flowEl) return;
-
       const dataUrl = await toPng(flowEl, {
         backgroundColor: '#0f172a',
         pixelRatio: 2,
@@ -318,13 +385,41 @@ export default function MindMap({
       setToast(t.exportDone);
       setTimeout(() => setToast(''), 2000);
     } catch (e: any) {
-      alert('Export failed: ' + e.message);
+      alert('Export PNG failed: ' + e.message);
     }
   };
 
+  const handleExportSvg = async () => {
+    if (!flowRef.current) return;
+    try {
+      const { toSvg } = await import('html-to-image');
+      const flowEl = flowRef.current.querySelector('.react-flow') as HTMLElement;
+      if (!flowEl) return;
+      const svgDataUrl = await toSvg(flowEl, {
+        backgroundColor: '#0f172a',
+        cacheBust: true,
+      });
+      const link = document.createElement('a');
+      link.download = `mindmap-${Date.now()}.svg`;
+      link.href = svgDataUrl;
+      link.click();
+      setToast(t.exportDone);
+      setTimeout(() => setToast(''), 2000);
+    } catch (e: any) {
+      alert('Export SVG failed: ' + e.message);
+    }
+  };
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    (data?.nodes || []).forEach((n) => {
+      counts[n.type] = (counts[n.type] || 0) + 1;
+    });
+    return counts;
+  }, [data]);
+
   const hasKey = typeof window !== 'undefined' && !!getApiKey();
 
-  // ===== No key =====
   if (!hasKey && !data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-6 text-center dark:border-amber-800 dark:bg-amber-950/40">
@@ -340,12 +435,10 @@ export default function MindMap({
     );
   }
 
-  // ===== Loading =====
   if (loading) {
     const pct = progress && progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
     const isMerging = progress?.phase === 'merging';
     const isPreparing = progress?.phase === 'preparing';
-
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
         {isMerging ? (
@@ -353,54 +446,37 @@ export default function MindMap({
         ) : (
           <Loader2 size={32} className="animate-spin text-purple-500" />
         )}
-
         <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
           {isPreparing ? t.preparing : isMerging ? t.merging : t.extracting}
         </p>
-
         {progress && progress.total > 1 && (
-          <>
-            <div className="w-full max-w-sm">
-              <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="font-bold text-purple-700 dark:text-purple-300">
-                  {progress.current} {t.of} {progress.total} {t.chunks}
-                </span>
-                <span className="text-slate-500 dark:text-slate-400">{Math.round(pct)}%</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                <div
-                  className="h-full rounded-full bg-gradient-to-l from-purple-600 to-indigo-600 transition-all duration-500"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              {progress.message && (
-                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  {progress.message}
-                </p>
-              )}
-              {progress.estimatedSecondsLeft !== undefined &&
-                progress.estimatedSecondsLeft > 0 && (
-                  <p className="mt-1 flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    <Clock size={10} />
-                    {t.eta}: ~{progress.estimatedSecondsLeft} {t.seconds}
-                  </p>
-                )}
+          <div className="w-full max-w-sm">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-bold text-purple-700 dark:text-purple-300">
+                {progress.current} {t.of} {progress.total} {t.chunks}
+              </span>
+              <span className="text-slate-500 dark:text-slate-400">{Math.round(pct)}%</span>
             </div>
-          </>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div
+                className="h-full rounded-full bg-gradient-to-l from-purple-600 to-indigo-600 transition-all duration-500"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            {progress.message && (
+              <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{progress.message}</p>
+            )}
+            {progress.estimatedSecondsLeft !== undefined && progress.estimatedSecondsLeft > 0 && (
+              <p className="mt-1 flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <Clock size={10} /> {t.eta}: ~{progress.estimatedSecondsLeft} {t.seconds}
+              </p>
+            )}
+          </div>
         )}
-
-        {progress && progress.total <= 1 && progress.message && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">{progress.message}</p>
-        )}
-
-        <p className="max-w-xs text-[11px] text-slate-400 dark:text-slate-500">
-          ممکن است چند دقیقه طول بکشد — لطفاً صبر کنید
-        </p>
       </div>
     );
   }
 
-  // ===== Error =====
   if (error && !data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-red-300 bg-red-50 p-6 text-center dark:border-red-800 dark:bg-red-950/40">
@@ -425,7 +501,6 @@ export default function MindMap({
     );
   }
 
-  // ===== Empty (no extraction yet) — with mode selector =====
   if (!data) {
     const sizeK = Math.round(plainText.length / 1000);
     return (
@@ -436,10 +511,8 @@ export default function MindMap({
           {t.emptyDesc}
         </p>
         <p className="text-[11px] text-slate-400">
-          ({sizeK.toLocaleString('fa-IR')} {t.chars})
+          ({sizeK.toLocaleString('fa-IR')} {locale === 'fa' ? 'کاراکتر' : 'chars'})
         </p>
-
-        {/* Mode selector */}
         <div className="mt-2 w-full max-w-md">
           <p className="mb-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
             {t.chooseMode}
@@ -468,7 +541,6 @@ export default function MindMap({
             })}
           </div>
         </div>
-
         <button
           onClick={handleExtract}
           disabled={!plainText}
@@ -480,10 +552,9 @@ export default function MindMap({
     );
   }
 
-  // ===== Success — Show Graph =====
   return (
     <div className="flex h-full flex-col">
-      {/* Header */}
+      {/* Row 1: Stats + Export */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <Sparkles size={12} className="text-purple-500" />
@@ -494,14 +565,6 @@ export default function MindMap({
           <span className="font-medium text-slate-600 dark:text-slate-400">
             {data.edges.length} {t.edges}
           </span>
-          {data.stats && (
-            <>
-              <span className="text-slate-400">·</span>
-              <span className="text-[10px] text-slate-500">
-                {data.stats.wasSampled ? t.sampled : t.fullFile} ({data.stats.processedChunks}/{data.stats.totalChunks} {t.chunks})
-              </span>
-            </>
-          )}
         </div>
         <div className="flex gap-1">
           <button
@@ -509,32 +572,105 @@ export default function MindMap({
             className="flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-blue-700"
             title={t.exportPng}
           >
-            <Download size={10} /> {t.exportPng}
+            <Download size={10} /> PNG
+          </button>
+          <button
+            onClick={handleExportSvg}
+            className="flex items-center gap-1 rounded-md bg-indigo-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-indigo-700"
+            title={t.exportSvg}
+          >
+            <ImageIcon size={10} /> SVG
+          </button>
+          <button
+            onClick={handleSaveLayout}
+            className="flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-emerald-700"
+            title={t.saveLayout}
+          >
+            <Save size={10} />
+          </button>
+          <button
+            onClick={handleLoadLayout}
+            className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
+            title={t.loadLayout}
+          >
+            <Upload size={10} />
           </button>
           <button
             onClick={handleReset}
             className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
             title={t.reset}
           >
-            <RotateCcw size={10} /> {t.reset}
+            <RotateCcw size={10} />
           </button>
         </div>
       </div>
 
-      {/* Hint */}
-      <div className="mb-2 flex items-center gap-1.5 rounded-md bg-purple-50 px-2 py-1 text-[10px] text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
-        <Info size={10} />
-        {t.hint}
+      {/* Row 2: Search + Layout + Filter */}
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="relative min-w-[140px] flex-1">
+          <Search size={12} className="absolute start-2 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.search}
+            className="w-full rounded-md border border-slate-300 bg-white py-1 pe-2 ps-6 text-[11px] focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          />
+        </div>
+        <div className="flex items-center gap-0.5 rounded-md border border-slate-300 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+          {(['tree', 'radial', 'grid'] as LayoutMode[]).map((lm) => (
+            <button
+              key={lm}
+              onClick={() => setLayoutMode(lm)}
+              className={`rounded px-2 py-0.5 text-[10px] font-medium transition ${
+                layoutMode === lm
+                  ? 'bg-purple-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+              }`}
+            >
+              {layoutLabels[lm]}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-0.5">
+          <Filter size={10} className="text-slate-400" />
+          {(['concept', 'definition', 'evidence', 'example', 'reference'] as MindMapNodeType[])
+            .filter((tp) => (typeCounts[tp] || 0) > 0)
+            .map((tp) => (
+              <button
+                key={tp}
+                onClick={() => setTypeFilter(typeFilter === tp ? null : tp)}
+                className={`rounded px-1.5 py-0.5 text-[9px] font-medium transition ${
+                  typeFilter === tp
+                    ? 'text-white'
+                    : 'text-slate-600 hover:opacity-80 dark:text-slate-300'
+                }`}
+                style={{
+                  backgroundColor: typeFilter === tp ? TYPE_HEX[tp] : `${TYPE_HEX[tp]}22`,
+                  color: typeFilter === tp ? '#fff' : TYPE_HEX[tp],
+                }}
+                title={TYPE_LABELS_FA[tp]}
+              >
+                {TYPE_LABELS_FA[tp]} {typeCounts[tp]}
+              </button>
+            ))}
+          {typeFilter && (
+            <button
+              onClick={() => setTypeFilter(null)}
+              className="rounded px-1 py-0.5 text-[9px] text-red-600 hover:underline"
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Sampled warning */}
       {data?.truncated && data.stats && (
         <div className="mb-2 rounded-md bg-amber-50 px-2 py-1 text-[10px] text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
           ⚠ {t.sampled}: {data.stats.processedChunks} {t.of} {data.stats.totalChunks} {t.chunks}
         </div>
       )}
 
-      {/* Graph */}
       <div
         ref={flowRef}
         className="relative flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950"
@@ -548,8 +684,8 @@ export default function MindMap({
           nodeTypes={NODE_TYPES}
           fitView
           fitViewOptions={{ padding: 0.2 }}
-          minZoom={0.3}
-          maxZoom={2}
+          minZoom={0.2}
+          maxZoom={2.5}
           proOptions={{ hideAttribution: true }}
           defaultEdgeOptions={{
             type: 'smoothstep',

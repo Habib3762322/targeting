@@ -12,6 +12,12 @@ import {
   FileText,
   ExternalLink,
   Sparkles,
+  BookOpen,
+  Scale,
+  User,
+  GitCompare,
+  ListChecks,
+  Tag,
 } from 'lucide-react';
 import { askRag, getRagStats, type RagMode } from '@/lib/rag-engine';
 import {
@@ -26,6 +32,15 @@ import {
 import { getApiKey } from '@/lib/deepseek';
 
 const RAG_MODE_KEY = 'rag_mode';
+
+const TYPE_ICONS: Record<string, any> = {
+  تعریف: BookOpen,
+  ادله: Scale,
+  'نظر نویسنده': User,
+  مقایسه: GitCompare,
+  شرایط: ListChecks,
+  عمومی: Tag,
+};
 
 const UI = {
   fa: {
@@ -47,8 +62,8 @@ const UI = {
     stats: (f: number, c: number) => `${f} فایل · ${c} بخش ایندکس‌شده`,
     modes: { quick: 'سریع', balanced: 'متعادل', full: 'کامل' },
     deleteConfirm: 'این گفتگو حذف شود؟',
-    openFile: 'باز کردن فایل',
-    settings: 'تنظیمات',
+    detectedType: 'نوع سؤال:',
+    retrievalLoop: (n: number) => (n > 1 ? `${n} دور بازیابی` : '۱ دور بازیابی'),
   },
   en: {
     title: 'Chat with Sources',
@@ -69,8 +84,8 @@ const UI = {
     stats: (f: number, c: number) => `${f} files · ${c} chunks indexed`,
     modes: { quick: 'Quick', balanced: 'Balanced', full: 'Full' },
     deleteConfirm: 'Delete this conversation?',
-    openFile: 'Open file',
-    settings: 'Settings',
+    detectedType: 'Question type:',
+    retrievalLoop: (n: number) => (n > 1 ? `${n} retrieval loops` : '1 retrieval loop'),
   },
   ar: {
     title: 'المحادثة مع المصادر',
@@ -91,8 +106,8 @@ const UI = {
     stats: (f: number, c: number) => `${f} ملف · ${c} جزء مفهرس`,
     modes: { quick: 'سريع', balanced: 'متوازن', full: 'كامل' },
     deleteConfirm: 'حذف هذه المحادثة؟',
-    openFile: 'فتح الملف',
-    settings: 'الإعدادات',
+    detectedType: 'نوع السؤال:',
+    retrievalLoop: (n: number) => (n > 1 ? `${n} دورات استرجاع` : 'دورة واحدة'),
   },
 };
 
@@ -105,6 +120,10 @@ export default function RagChat({ locale }: { locale: string }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [streaming, setStreaming] = useState('');
+  const [streamingAnalysis, setStreamingAnalysis] = useState<{
+    typeLabel: string;
+    retrievalLoop: number;
+  } | null>(null);
   const [error, setError] = useState('');
   const [stats, setStats] = useState<{
     totalFiles: number;
@@ -178,6 +197,7 @@ export default function RagChat({ locale }: { locale: string }) {
     setMessages(newMessages);
     setLoading(true);
     setStreaming('');
+    setStreamingAnalysis(null);
 
     try {
       const history = messages.map((m) => ({
@@ -187,6 +207,12 @@ export default function RagChat({ locale }: { locale: string }) {
 
       const answer = await askRag(q, mode, history, (chunk) => {
         setStreaming(chunk);
+      });
+
+      // نمایش تحلیل نوع سؤال
+      setStreamingAnalysis({
+        typeLabel: answer.analysis.typeLabel,
+        retrievalLoop: answer.retrievalLoop,
       });
 
       const aiMsg = newMessage(
@@ -221,6 +247,7 @@ export default function RagChat({ locale }: { locale: string }) {
     } catch (e: any) {
       setError(e.message || 'خطای ناشناخته');
       setStreaming('');
+      setStreamingAnalysis(null);
     } finally {
       setLoading(false);
     }
@@ -233,13 +260,14 @@ export default function RagChat({ locale }: { locale: string }) {
     }
   };
 
-  // ===== حالت بدون chunks =====
   if (stats && !stats.ready) {
     return (
       <div className="mx-auto max-w-3xl p-6">
         <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-red-300 bg-red-50 p-12 text-center dark:border-red-800 dark:bg-red-950/40">
           <Database size={40} className="text-red-500" />
-          <p className="text-base font-bold text-red-800 dark:text-red-200">{t.noChunks}</p>
+          <p className="text-base font-bold text-red-800 dark:text-red-200">
+            {t.noChunks}
+          </p>
           <p className="text-sm text-red-700 dark:text-red-300">{t.noChunksHint}</p>
         </div>
       </div>
@@ -260,7 +288,6 @@ export default function RagChat({ locale }: { locale: string }) {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {/* حالت RAG — همیشه دیده می‌شود */}
           <div className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">
             {(['quick', 'balanced', 'full'] as RagMode[]).map((m) => (
               <button
@@ -286,7 +313,6 @@ export default function RagChat({ locale }: { locale: string }) {
       </div>
 
       <div className="flex gap-3">
-        {/* Sidebar */}
         <aside className="hidden w-56 shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 lg:flex">
           <h2 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-300">
             <MessageSquare size={12} className="inline me-1" />
@@ -323,11 +349,8 @@ export default function RagChat({ locale }: { locale: string }) {
           </div>
         </aside>
 
-        {/* Main chat */}
         <div className="flex h-[calc(100vh-220px)] min-h-[500px] flex-1 flex-col rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
-            {/* 🆕 اعلان بدون کلید — بالای پیام‌ها */}
             {!hasKey && (
               <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 <Sparkles size={14} className="shrink-0" />
@@ -413,6 +436,18 @@ export default function RagChat({ locale }: { locale: string }) {
                   AI
                 </div>
                 <div className="min-w-0 flex-1">
+                  {streamingAnalysis && (
+                    <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                      {(() => {
+                        const Icon = TYPE_ICONS[streamingAnalysis.typeLabel] || Tag;
+                        return <Icon size={10} />;
+                      })()}
+                      {t.detectedType} {streamingAnalysis.typeLabel}
+                      {streamingAnalysis.retrievalLoop > 1 && (
+                        <span className="text-purple-500">· {t.retrievalLoop(streamingAnalysis.retrievalLoop)}</span>
+                      )}
+                    </div>
+                  )}
                   <div
                     className="rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-800 dark:bg-slate-800 dark:text-slate-100"
                     style={{ whiteSpace: 'pre-wrap' }}
@@ -442,7 +477,6 @@ export default function RagChat({ locale }: { locale: string }) {
             </div>
           )}
 
-          {/* Input */}
           <div className="border-t border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex gap-2">
               <textarea

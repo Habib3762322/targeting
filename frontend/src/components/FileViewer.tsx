@@ -754,8 +754,13 @@ useEffect(() => {
 
               {/* MAP */}
               {activeTab === 'map' && (
-                <MindMapDynamic rawHtml={rawHtml} locale={locale} onNodeClick={setTraceQuery} />
-              )}
+  <MindMapDynamic
+    rawHtml={rawHtml}
+    locale={locale}
+    onNodeClick={setTraceQuery}
+    fileId={file?.number || ''}
+  />
+)}
 
               {/* TRACE */}
               {activeTab === 'trace' && (
