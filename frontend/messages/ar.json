@@ -33,6 +33,7 @@
     "keywordSearch": "البحث بالكلمات المفتاحية",
     "hybridSearch": "البحث الهجين",
     "traceSearch": "تتبع المفهوم",
+    "knowledgeGraph": "خريطة المعرفة",
     "chat": "المحادثة",
     "chatRag": "المحادثة مع المصادر",
     "chatDeepSeek": "التحليل العميق (DeepSeek)",

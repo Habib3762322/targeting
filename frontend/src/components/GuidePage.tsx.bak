@@ -1,0 +1,338 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  BookOpen, ListChecks, Languages, Palette, FolderOpen, FileText, MessageSquare,
+  Search, GitBranch, GitCompare, Quote, StickyNote, Share2, Database, Settings,
+  ZoomIn, Key, CheckCircle2, Sparkles, Network, Route, Wand2,
+} from 'lucide-react';
+
+const FEATURES = {
+  fa: [
+    { icon: Languages, title: 'سه‌زبانه', desc: 'فارسی، English، العربية — با RTL/LTR خودکار و فونت مخصوص هر زبان.' },
+    { icon: Palette, title: 'تم‌های متنوع', desc: 'تیره (پیش‌فرض)، روشن، و ۶ رنگ اصلی قابل انتخاب (آبی، بنفش، سبز، کهربایی، صورتی، فیروزه‌ای).' },
+    { icon: ZoomIn, title: 'زوم سراسری', desc: 'کنترل زوم (۷۰٪ تا ۱۵۰٪) در هدر — همه صفحات و پنجره‌ها.' },
+    { icon: FolderOpen, title: 'کتابخانه سازمان‌یافته', desc: '۴ دسته اصلی و ۸۰+ زیرشاخه بر اساس شماره‌گذاری استاد (مثل 1-4-5-1-1).' },
+    { icon: FileText, title: 'پیش‌نمایش فایل', desc: 'نمایش فایل‌های Word در پنجره تمام‌صفحه با ۵ تب: گفتگو، یادداشت، نقشه ذهنی، رهگیری، مقایسه.' },
+    { icon: Search, title: 'جستجوی پیشرفته', desc: 'معنایی، کلیدواژه، هیبرید با pagination (۲۰ نتیجه/صفحه) و خروجی Word.' },
+    { icon: GitBranch, title: 'رهگیری مفهوم', desc: 'جستجوی مفهوم در چند فایل با درصد مشابهت، گروه‌بندی بر اساس نویسنده، نمودار فراوانی، مفاهیم مرتبط.' },
+    { icon: Database, title: 'چت با منابع (RAG هوشمند) ⭐', desc: 'پاسخ فقط بر اساس منابع داشبورد. تشخیص خودکار نوع سؤال (تعریف/ادله/نظر نویسنده/مقایسه/شرایط/عمومی) + حلقه بازیابی هوشمند. سه حالت: سریع، متعادل، کامل. نیاز به کلید DeepSeek.' },
+    { icon: MessageSquare, title: 'دستیار AI در فایل', desc: 'چت با متن فایل با DeepSeek — streaming. نیاز به کلید.' },
+    { icon: Sparkles, title: 'نقشه ذهنی (Infinite Canvas) ⭐', desc: 'استخراج خودکار مفاهیم با DeepSeek. ۳ چیدمان (درختی/دایره‌ای/شبکه‌ای)، جستجو در گره‌ها، فیلتر بر اساس نوع، ذخیره/بازیابی چیدمان، خروجی PNG و SVG. نیاز به کلید.' },
+    { icon: GitCompare, title: 'مقایسه دو فایل', desc: 'Split View با اسکرول همگام، رهگیری مشترک با هایلایت همزمان.' },
+    { icon: Quote, title: 'ارجاعات شناور', desc: 'خودکار: هر جا [1-4-5-1-1] بود → chip آبی. دستی: انتخاب متن + راست‌کلیک. Hover → popover.' },
+    { icon: StickyNote, title: 'یادداشت‌ها', desc: 'در IndexedDB (پایدار). با quote + متن + تاریخ.' },
+    { icon: Share2, title: 'اشتراک‌گذاری', desc: 'Web Share، WhatsApp، Telegram، Eitaa، Email، QR، کپی ارجاع با ۳ قالب (حوزوی/APA/Chicago).' },
+    { icon: BookOpen, title: 'تاریخ سه‌گانه', desc: 'شمسی، قمری، میلادی در هدر با رنگ‌بندی.' },
+  ],
+  en: [
+    { icon: Languages, title: 'Trilingual', desc: 'Persian, English, Arabic with auto RTL/LTR.' },
+    { icon: Palette, title: 'Multiple Themes', desc: 'Dark (default), light, and 6 accent colors.' },
+    { icon: ZoomIn, title: 'Global Zoom', desc: 'Zoom control (70%–150%) in header.' },
+    { icon: FolderOpen, title: 'Organized Library', desc: '4 main categories and 80+ subcategories per supervisor numbering.' },
+    { icon: FileText, title: 'File Preview', desc: 'Word files in full-screen modal with 5 tabs.' },
+    { icon: Search, title: 'Advanced Search', desc: 'Semantic, keyword, hybrid with pagination and Word export.' },
+    { icon: GitBranch, title: 'Concept Trace', desc: 'Search concept across multiple files with similarity %, grouping by author, frequency chart, related concepts.' },
+    { icon: Database, title: 'Chat with Sources (Smart RAG) ⭐', desc: 'Answers only from dashboard resources. Auto question-type detection (definition/evidence/author/comparison/conditions/general) + intelligent retrieval loop. 3 modes: quick, balanced, full. Needs DeepSeek key.' },
+    { icon: MessageSquare, title: 'AI Assistant in File', desc: 'Chat with file text via DeepSeek — streaming. Needs key.' },
+    { icon: Sparkles, title: 'Mind Map (Infinite Canvas) ⭐', desc: 'Auto concept extraction with DeepSeek. 3 layouts (tree/radial/grid), search in nodes, filter by type, save/load layout, PNG & SVG export. Needs key.' },
+    { icon: GitCompare, title: 'Compare Files', desc: 'Split View with synced scroll, shared trace.' },
+    { icon: Quote, title: 'Hover Citations', desc: 'Auto: [1-4-5-1-1] → blue chip. Manual: select text + right-click. Hover → popover.' },
+    { icon: StickyNote, title: 'Notes', desc: 'In IndexedDB (persistent).' },
+    { icon: Share2, title: 'Sharing', desc: 'Web Share, WhatsApp, Telegram, Eitaa, Email, QR, citation copy (3 formats).' },
+    { icon: BookOpen, title: 'Triple Date', desc: 'Shamsi, Qamari, Miladi in header.' },
+  ],
+  ar: [
+    { icon: Languages, title: 'ثلاثي اللغة', desc: 'الفارسية، الإنجليزية، العربية — دعم RTL/LTR تلقائي.' },
+    { icon: Palette, title: 'ثيمات متعددة', desc: 'داكن (افتراضي)، فاتح، و6 ألوان رئيسية.' },
+    { icon: ZoomIn, title: 'تكبير شامل', desc: 'التحكم في التكبير (70%–150%) في الرأس.' },
+    { icon: FolderOpen, title: 'مكتبة منظمة', desc: '4 فئات رئيسية و80+ فرعية.' },
+    { icon: FileText, title: 'معاينة الملف', desc: 'ملفات Word في نافذة كاملة مع 5 تبويبات.' },
+    { icon: Search, title: 'بحث متقدم', desc: 'دلالي، كلمات مفتاحية، وهجين.' },
+    { icon: GitBranch, title: 'تتبع المفهوم', desc: 'البحث عبر ملفات متعددة مع نسبة التشابه.' },
+    { icon: Database, title: 'المحادثة مع المصادر (RAG ذكي) ⭐', desc: 'إجابات فقط من مصادر اللوحة. كشف نوع السؤال تلقائياً + حلقة استرجاع ذكية. يحتاج مفتاح DeepSeek.' },
+    { icon: MessageSquare, title: 'مساعد AI في الملف', desc: 'محادثة مع نص الملف عبر DeepSeek.' },
+    { icon: Sparkles, title: 'خريطة ذهنية (Infinite Canvas) ⭐', desc: 'استخراج تلقائي للمفاهيم. 3 تخطيطات، بحث في العقد، تصفية حسب النوع، حفظ/تحميل، PNG & SVG.' },
+    { icon: GitCompare, title: 'مقارنة ملفين', desc: 'Split View مع تمرير متزامن.' },
+    { icon: Quote, title: 'استشهادات عائمة', desc: 'تلقائي ويدوي.' },
+    { icon: StickyNote, title: 'ملاحظات', desc: 'في IndexedDB.' },
+    { icon: Share2, title: 'مشاركة', desc: 'Web Share, WhatsApp, Telegram, Eitaa, Email, QR.' },
+    { icon: BookOpen, title: 'تاريخ ثلاثي', desc: 'شمسی، قمری، میلادی.' },
+  ],
+};
+
+const GUIDE = {
+  fa: [
+    { icon: Key, title: '۱. تنظیم کلید DeepSeek', steps: [
+      'از سایدبار به «تنظیمات» بروید',
+      'کلید API از platform.deepseek.com بگیرید',
+      'در بخش «کلید API دیپ‌سیک» وارد کنید و «ذخیره و تست» بزنید',
+      'کلید فقط در localStorage مرورگر شما می‌ماند — هرگز آپلود نمی‌شود',
+    ]},
+    { icon: FolderOpen, title: '۲. آپلود فایل جدید', steps: [
+      'فایل .docx را در C:\\Users\\habib\\Downloads\\Eitaa Desktop بگذارید',
+      'CMD: python scripts\\upload_file.py scan',
+      'python scripts\\upload_file.py plan --file "مسیر" --number "1-4-5-1-1" --label "عنوان"',
+      'python scripts\\upload_file.py apply --file "مسیر" --number "..." --label "..."',
+      'python scripts\\upload_file.py push --number "..."',
+      'python scripts\\build_manifest.py و python scripts\\build_chunks.py را بزنید',
+    ]},
+    { icon: FileText, title: '۳. خواندن فایل', steps: [
+      'سایدبار: منابع → کتابخانه → دسته‌بندی',
+      'روی کارت فایل → «پیش‌نمایش»',
+      'تب «گفتگو»: سؤال از DeepSeek',
+      'تب «یادداشت»: نوشتن یادداشت برای متن انتخاب‌شده',
+      'تب «رهگیری»: جستجوی کلمه در فایل با ▲/▼',
+      'تب «مقایسه»: Split View با فایل دیگر',
+    ]},
+    { icon: Search, title: '۴. جستجوی ساده', steps: [
+      'سایدبار: جستجو → هیبرید (پیشنهادی)',
+      'کلمه یا شماره را تایپ کنید',
+      'با ◀/▶ بین صفحات جابجا شوید (۲۰ نتیجه/صفحه)',
+      'دکمه «گزارش Word» برای دانلود',
+    ]},
+    { icon: GitBranch, title: '۵. رهگیری مفهوم در چند فایل', steps: [
+      'سایدبار: جستجو → رهگیری مفهوم',
+      'کلیک روی «انتخاب فایل‌ها» → یک یا چند فایل',
+      'مفهوم را تایپ کنید (مثلاً «شرط بلوغ»)',
+      'نتایج بر اساس نویسنده گروه‌بندی می‌شوند',
+      'کلیک روی گروه → snippets با هایلایت زرد',
+      'کلیک روی «باز کردن» → پرش مستقیم به فایل + تب رهگیری + هایلایت نارنجی ⭐',
+      'کلیک روی میله نمودار فراوانی → فیلتر بر اساس نویسنده ⭐',
+      'کلیک روی مفهوم مرتبط (tag بنفش) → جستجوی خودکار ⭐',
+    ]},
+    { icon: Database, title: '۶. چت با منابع (RAG هوشمند) ⭐', steps: [
+      'سایدبار: گفتگو → چت با منابع',
+      'حالت را انتخاب کنید: سریع (۶ بخش)، متعادل (۱۲)، کامل (۲۰)',
+      'سؤالتان را بپرسید — مثلاً «شرط بلوغ قاضی چیست؟»',
+      'سیستم نوع سؤال را تشخیص می‌دهد: تعریف / ادله / نظر نویسنده / مقایسه / شرایط / عمومی',
+      'اگر نتیجه کم بود، حلقه بازیابی خودکار سؤال را بازنویسی می‌کند',
+      'پاسخ streaming + ارجاعات [شماره] + کارت‌های منابع زیر پاسخ',
+      'کلیک روی هر منبع → فایل باز می‌شود',
+      'تاریخچه در IndexedDB (پایدار بعد از رفرش)',
+    ]},
+    { icon: Sparkles, title: '۷. نقشه ذهنی (Infinite Canvas) ⭐', steps: [
+      'فایل → پیش‌نمایش → تب «نقشه»',
+      'حالت استخراج را انتخاب کنید (سریع/متعادل/کامل)',
+      'کلیک «استخراج نقشه ذهنی» — برای ۶۰۰ صفحه، حالت «کامل» ۵-۱۰ دقیقه',
+      'گراف تعاملی با zoom (اسکرول)، drag (کشیدن)، pan (کشیدن بوم)',
+      'سه چیدمان: درختی / دایره‌ای / شبکه‌ای — از toolbar بالا',
+      'جستجو در گره‌ها: تایپ کن → matching ها هایلایت زرد، بقیه dim',
+      'فیلتر بر اساس نوع: مفهوم / تعریف / دلیل / مثال / ارجاع',
+      'ذخیره چیدمان (drag کن، بعد Save) → بازیابی بعد از رفرش',
+      'خروجی PNG یا SVG از toolbar',
+      'کلیک روی گره → هایلایت در متن فایل',
+    ]},
+    { icon: GitCompare, title: '۸. مقایسه دو فایل', steps: [
+      'فایل → پیش‌نمایش → دکمه ⇄ در toolbar (کنار دانلود)',
+      'انتخاب فایل دوم → Split View باز می‌شود',
+      'دکمه «همگام‌سازی اسکرول» برای اسکرول همزمان',
+      'جستجوی مشترک: کلمه در هر دو فایل هایلایت می‌شود',
+      'دکمه ▲/▼ بین matchها در هر دو',
+    ]},
+    { icon: Quote, title: '۹. ارجاعات شناور', steps: [
+      'خودکار: هر جا [1-4-5-1-1] در متن بود → chip آبی (کلیک‌پذیر)',
+      'hover روی chip → popover با اطلاعات منبع',
+      'دستی: متن را انتخاب کنید → راست‌کلیک → «افزودن ارجاع»',
+      'انتخاب فایل مقصد → chip بنفش 📎 اضافه می‌شود',
+      'سایدبار → ارجاعات → مدیریت همه ارجاعات دستی',
+    ]},
+    { icon: Share2, title: '۱۰. اشتراک‌گذاری', steps: [
+      'هر جا دکمه «اشتراک» دیدید کلیک کنید',
+      'WhatsApp، Telegram، Eitaa، Email، QR Code',
+      '«کپی ارجاع» با ۳ قالب: حوزوی، APA، Chicago',
+      'Web Share API در موبایل (share native)',
+    ]},
+  ],
+  en: [
+    { icon: Key, title: '1. DeepSeek Key Setup', steps: [
+      'Sidebar → Settings',
+      'Get key from platform.deepseek.com',
+      'Enter in "DeepSeek API Key" and click "Save & Test"',
+      'Key stays in localStorage — never uploaded',
+    ]},
+    { icon: FolderOpen, title: '2. Upload New File', steps: [
+      'Place .docx in Downloads folder',
+      'CMD: python scripts\\upload_file.py scan',
+      'plan, apply, push — same as before',
+      'Then build_manifest.py and build_chunks.py',
+    ]},
+    { icon: FileText, title: '3. Reading a File', steps: [
+      'Sidebar → Sources → Library → category',
+      'Click file card → Preview',
+      '5 tabs: chat, notes, trace, compare, map',
+    ]},
+    { icon: Search, title: '4. Simple Search', steps: [
+      'Sidebar → Search → Hybrid',
+      'Type keyword or number',
+      'Pagination with ◀/▶ (20 per page)',
+      '"Word report" button',
+    ]},
+    { icon: GitBranch, title: '5. Concept Trace Across Files', steps: [
+      'Sidebar → Search → Concept Trace',
+      'Pick files (one or more)',
+      'Type concept (e.g., "puberty condition")',
+      'Results grouped by author',
+      'Click "Open" → jump to file + trace tab + orange highlight ⭐',
+      'Click frequency bar → filter by author ⭐',
+      'Click related concept tag → auto-search ⭐',
+    ]},
+    { icon: Database, title: '6. Chat with Sources (Smart RAG) ⭐', steps: [
+      'Sidebar → Chat → Chat with Sources',
+      'Choose mode: quick (6 chunks), balanced (12), full (20)',
+      'Ask — e.g., "What is the puberty condition?"',
+      'System detects question type: definition/evidence/author/comparison/conditions/general',
+      'If few results, retrieval loop rewrites query automatically',
+      'Streaming answer + citations [number] + source cards below',
+      'Click any source → file opens',
+      'History in IndexedDB (persists)',
+    ]},
+    { icon: Sparkles, title: '7. Mind Map (Infinite Canvas) ⭐', steps: [
+      'File → Preview → "Map" tab',
+      'Choose extraction mode (quick/balanced/full)',
+      'Click "Extract Mind Map" — for 600 pages, "full" takes 5-10 min',
+      'Interactive graph: zoom, drag, pan',
+      'Three layouts: tree/radial/grid from toolbar',
+      'Search in nodes: type → matching highlighted yellow, rest dim',
+      'Filter by type: concept/definition/evidence/example/reference',
+      'Save layout (drag then Save) → restore after refresh',
+      'PNG or SVG export from toolbar',
+      'Click node → highlight in file text',
+    ]},
+    { icon: GitCompare, title: '8. Compare Files', steps: [
+      'File → Preview → ⇄ button in toolbar',
+      'Pick second file → Split View opens',
+      'Sync scroll toggle',
+      'Shared search: keyword highlighted in both',
+      '▲/▼ to navigate matches',
+    ]},
+    { icon: Quote, title: '9. Hover Citations', steps: [
+      'Auto: [1-4-5-1-1] → blue chip',
+      'Hover → popover',
+      'Manual: select text → right-click → "Add citation"',
+      'Pick target → purple chip 📎',
+      'Sidebar → Citations → manage all',
+    ]},
+    { icon: Share2, title: '10. Sharing', steps: [
+      'Click "Share" wherever seen',
+      'WhatsApp, Telegram, Eitaa, Email, QR Code',
+      '"Copy citation" with 3 formats',
+      'Web Share API on mobile',
+    ]},
+  ],
+  ar: [
+    { icon: Key, title: '1. إعداد المفتاح', steps: ['الإعدادات', 'platform.deepseek.com', 'أدخل المفتاح', 'في localStorage فقط'] },
+    { icon: FolderOpen, title: '2. رفع ملف', steps: ['ضع .docx في مجلد التنزيل', 'upload_file.py scan/plan/apply/push', 'build_manifest.py و build_chunks.py'] },
+    { icon: FileText, title: '3. قراءة ملف', steps: ['المصادر → المكتبة → الفئة', 'بطاقة الملف → معاينة', '5 تبويبات'] },
+    { icon: Search, title: '4. بحث بسيط', steps: ['البحث → الهجين', 'اكتب كلمة مفتاحية', 'ترقيم الصفحات'] },
+    { icon: GitBranch, title: '5. تتبع المفهوم', steps: ['اختر الملفات', 'اكتب المفهوم', 'النتائج مجمعة', 'انقر «فتح» → الملف مع تمييز برتقالي ⭐', 'انقر العمود → تصفية حسب المؤلف ⭐'] },
+    { icon: Database, title: '6. المحادثة مع المصادر (RAG ذكي) ⭐', steps: ['اختر الوضع', 'اسأل', 'كشف نوع السؤال تلقائياً', 'حلقة استرجاع ذكية', 'إجابة streaming + مصادر'] },
+    { icon: Sparkles, title: '7. خريطة ذهنية ⭐', steps: ['تبويب «خريطة»', 'اختر الوضع', 'استخراج', '3 تخطيطات، بحث، تصفية، حفظ، PNG/SVG'] },
+    { icon: GitCompare, title: '8. مقارنة', steps: ['زر ⇄ في toolbar', 'Split View', 'تمرير متزامن'] },
+    { icon: Quote, title: '9. استشهادات', steps: ['تلقائي ويدوي', 'hover → popover', 'إدارة في «الاستشهادات»'] },
+    { icon: Share2, title: '10. مشاركة', steps: ['WhatsApp, Telegram, Eitaa, Email, QR', '3 تنسيقات استشهاد'] },
+  ],
+};
+
+export default function GuidePage({ locale }: { locale: string }) {
+  const [tab, setTab] = useState<'features' | 'guide'>('features');
+  const features = FEATURES[locale as keyof typeof FEATURES] || FEATURES.fa;
+  const guide = GUIDE[locale as keyof typeof GUIDE] || GUIDE.fa;
+
+  const TABS_MAP = {
+    fa: { features: 'قابلیت‌ها', guide: 'راهنما' },
+    en: { features: 'Features', guide: 'Guide' },
+    ar: { features: 'الميزات', guide: 'الدليل' },
+  };
+  const tabs = TABS_MAP[locale as keyof typeof TABS_MAP] || TABS_MAP.fa;
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <div className="mb-6">
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 dark:text-white">
+          <BookOpen size={24} className="text-teal-500" />
+          {locale === 'en' ? 'Guide & Features' : locale === 'ar' ? 'الدليل والميزات' : 'راهنما و قابلیت‌ها'}
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {locale === 'en' ? 'Complete guide to dashboard capabilities' : locale === 'ar' ? 'دليل شامل لميزات اللوحة' : 'راهنمای کامل قابلیت‌های داشبورد هدفمندی فقه و قضا'}
+        </p>
+      </div>
+
+      <div className="mb-6 flex gap-2 border-b border-slate-200 dark:border-slate-800">
+        <button
+          onClick={() => setTab('features')}
+          className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition ${
+            tab === 'features'
+              ? 'border-b-2 border-teal-500 text-teal-600 dark:text-teal-400'
+              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <ListChecks size={14} /> {tabs.features}
+        </button>
+        <button
+          onClick={() => setTab('guide')}
+          className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition ${
+            tab === 'guide'
+              ? 'border-b-2 border-teal-500 text-teal-600 dark:text-teal-400'
+              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <BookOpen size={14} /> {tabs.guide}
+        </button>
+      </div>
+
+      {tab === 'features' && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {features.map((f, i) => {
+            const Icon = f.icon;
+            return (
+              <div
+                key={i}
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-600 dark:bg-teal-900 dark:text-teal-300">
+                    <Icon size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">{f.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{f.desc}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === 'guide' && (
+        <div className="space-y-4">
+          {guide.map((g, i) => {
+            const Icon = g.icon;
+            return (
+              <div
+                key={i}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="flex items-center gap-2 border-b border-slate-200 bg-teal-50 px-4 py-2.5 dark:border-slate-800 dark:bg-teal-950/40">
+                  <Icon size={16} className="text-teal-600 dark:text-teal-400" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">{g.title}</h3>
+                </div>
+                <ol className="space-y-2 p-4">
+                  {g.steps.map((step, si) => (
+                    <li key={si} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-100 text-[10px] font-bold text-teal-700 dark:bg-teal-900 dark:text-teal-300">
+                        {si + 1}
+                      </span>
+                      <span className="flex-1 leading-relaxed">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

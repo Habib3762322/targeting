@@ -33,6 +33,7 @@
     "keywordSearch": "Keyword Search",
     "hybridSearch": "Hybrid Search",
     "traceSearch": "Concept Trace",
+    "knowledgeGraph": "Knowledge Graph",
     "chat": "Chat",
     "chatRag": "Chat with Sources",
     "chatDeepSeek": "Deep Analysis (DeepSeek)",

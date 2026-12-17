@@ -24,6 +24,7 @@ const FEATURES = {
     { icon: StickyNote, title: 'یادداشت‌ها', desc: 'در IndexedDB (پایدار). با quote + متن + تاریخ.' },
     { icon: Share2, title: 'اشتراک‌گذاری', desc: 'Web Share، WhatsApp، Telegram، Eitaa، Email، QR، کپی ارجاع با ۳ قالب (حوزوی/APA/Chicago).' },
     { icon: BookOpen, title: 'تاریخ سه‌گانه', desc: 'شمسی، قمری، میلادی در هدر با رنگ‌بندی.' },
+    { icon: Network, title: 'گراف دانش (Knowledge Graph) ⭐', desc: 'کشف روابط معنادار بین مفاهیم در همه منابع — هم‌رخدادی کلیدواژه‌ها — لوکال، بدون کلید API' },
   ],
   en: [
     { icon: Languages, title: 'Trilingual', desc: 'Persian, English, Arabic with auto RTL/LTR.' },
@@ -41,6 +42,7 @@ const FEATURES = {
     { icon: StickyNote, title: 'Notes', desc: 'In IndexedDB (persistent).' },
     { icon: Share2, title: 'Sharing', desc: 'Web Share, WhatsApp, Telegram, Eitaa, Email, QR, citation copy (3 formats).' },
     { icon: BookOpen, title: 'Triple Date', desc: 'Shamsi, Qamari, Miladi in header.' },
+    { icon: Network, title: 'Knowledge Graph ⭐', desc: 'Discover meaningful relationships between concepts across all resources — local, no API key' },
   ],
   ar: [
     { icon: Languages, title: 'ثلاثي اللغة', desc: 'الفارسية، الإنجليزية، العربية — دعم RTL/LTR تلقائي.' },
@@ -58,6 +60,7 @@ const FEATURES = {
     { icon: StickyNote, title: 'ملاحظات', desc: 'في IndexedDB.' },
     { icon: Share2, title: 'مشاركة', desc: 'Web Share, WhatsApp, Telegram, Eitaa, Email, QR.' },
     { icon: BookOpen, title: 'تاريخ ثلاثي', desc: 'شمسی، قمری، میلادی.' },
+    { icon: Network, title: 'خريطة المعرفة ⭐', desc: 'اكتشف العلاقات بين المفاهيم في جميع الموارد — محلي، بدون مفتاح' },
   ],
 };
 
@@ -143,6 +146,18 @@ const GUIDE = {
       '«کپی ارجاع» با ۳ قالب: حوزوی، APA، Chicago',
       'Web Share API در موبایل (share native)',
     ]},
+    { icon: Network, title: '۱۱. گراف دانش ⭐', steps: [
+      'سایدبار: جستجو → گراف دانش',
+      'کلیک روی «ساخت گراف دانش»',
+      'سیستم همه chunks را پردازش می‌کند (چند ثانیه تا چند دقیقه)',
+      'مفاهیم پرتکرار + روابط هم‌رخدادی آن‌ها ساخته می‌شود',
+      'نمای «لیست»: جدول مفاهیم با فراوانی و فایل‌های غالب',
+      'نمای «گراف»: نمودار شبکه‌ای — با drag و zoom',
+      'کلیک روی هر مفهوم → جزئیات در پنل سمت چپ',
+      'مشاهده فایل‌های حاوی مفهوم + مفاهیم مرتبط',
+      'فیلتر بر اساس فایل + جستجوی مفهوم',
+      'خروجی JSON از گراف',
+    ]},
   ],
   en: [
     { icon: Key, title: '1. DeepSeek Key Setup', steps: [
@@ -219,6 +234,18 @@ const GUIDE = {
       '"Copy citation" with 3 formats',
       'Web Share API on mobile',
     ]},
+    { icon: Network, title: '11. Knowledge Graph ⭐', steps: [
+      'Sidebar → Search → Knowledge Graph',
+      'Click "Build Knowledge Graph"',
+      'System processes all chunks (seconds to minutes)',
+      'Top concepts + co-occurrence relationships built',
+      'List view: table of concepts with frequency and dominant file',
+      'Graph view: network diagram — with drag and zoom',
+      'Click any concept → details in side panel',
+      'See files containing concept + related concepts',
+      'Filter by file + search concept',
+      'Export JSON of graph',
+    ]},
   ],
   ar: [
     { icon: Key, title: '1. إعداد المفتاح', steps: ['الإعدادات', 'platform.deepseek.com', 'أدخل المفتاح', 'في localStorage فقط'] },
@@ -231,6 +258,16 @@ const GUIDE = {
     { icon: GitCompare, title: '8. مقارنة', steps: ['زر ⇄ في toolbar', 'Split View', 'تمرير متزامن'] },
     { icon: Quote, title: '9. استشهادات', steps: ['تلقائي ويدوي', 'hover → popover', 'إدارة في «الاستشهادات»'] },
     { icon: Share2, title: '10. مشاركة', steps: ['WhatsApp, Telegram, Eitaa, Email, QR', '3 تنسيقات استشهاد'] },
+    { icon: Network, title: '11. خريطة المعرفة ⭐', steps: [
+      'البحث → خريطة المعرفة',
+      'انقر «بناء خريطة المعرفة»',
+      'يعالج النظام جميع الأجزاء',
+      'المفاهيم + العلاقات',
+      'عرض القائمة + الرسم البياني',
+      'انقر على مفهوم → التفاصيل',
+      'تصفية حسب الملف + بحث',
+      'تصدير JSON',
+    ]},
   ],
 };
 

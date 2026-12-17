@@ -17,8 +17,22 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
-  Sparkles, Download, Loader2, RotateCcw, AlertCircle, Key, Info,
-  Clock, Zap, Gauge, Rocket, Search, Save, Upload, Filter, Image as ImageIcon,
+  Sparkles,
+  Download,
+  Loader2,
+  RotateCcw,
+  AlertCircle,
+  Key,
+  Info,
+  Clock,
+  Zap,
+  Gauge,
+  Rocket,
+  Search,
+  Save,
+  Upload,
+  Filter,
+  Image as ImageIcon,
 } from 'lucide-react';
 import {
   extractMindMap,
@@ -27,6 +41,7 @@ import {
   type ExtractMode,
   type ExtractProgress,
 } from '@/lib/mindmap';
+import { extractLocalMindMap } from '@/lib/local-mindmap';
 import { applyLayout, type LayoutMode } from '@/lib/mindmap-layouts';
 import { saveLayout, loadLayout } from '@/lib/mindmap-storage';
 import { getApiKey } from '@/lib/deepseek';
@@ -114,6 +129,17 @@ const UI_LABELS = {
     layout: 'چیدمان',
     filter: 'فیلتر',
     clear: 'پاک',
+    // Local mode
+    twoModesTitle: 'این قابلیت دو حالت دارد',
+    aiCardTitle: 'AI (DeepSeek)',
+    aiCardDesc: 'مفاهیم با DeepSeek',
+    localCardTitle: 'لوکال',
+    localCardDesc: 'استخراج کلیدواژه‌ای',
+    startLocal: 'شروع لوکال',
+    localActive: 'حالت لوکال فعال — استخراج کلیدواژه‌ای',
+    extractingLocal: 'در حال استخراج کلیدواژه‌ای…',
+    switchToLocal: 'تغییر به لوکال',
+    switchToAi: 'تغییر به AI',
   },
   en: {
     extract: 'Extract Mind Map',
@@ -149,6 +175,16 @@ const UI_LABELS = {
     layout: 'Layout',
     filter: 'Filter',
     clear: 'Clear',
+    twoModesTitle: 'This feature has two modes',
+    aiCardTitle: 'AI (DeepSeek)',
+    aiCardDesc: 'Concepts via DeepSeek',
+    localCardTitle: 'Local',
+    localCardDesc: 'Keyword extraction',
+    startLocal: 'Start Local',
+    localActive: 'Local mode active — keyword extraction',
+    extractingLocal: 'Extracting keywords…',
+    switchToLocal: 'Switch to Local',
+    switchToAi: 'Switch to AI',
   },
   ar: {
     extract: 'استخراج الخريطة',
@@ -184,6 +220,16 @@ const UI_LABELS = {
     layout: 'تخطيط',
     filter: 'تصفية',
     clear: 'مسح',
+    twoModesTitle: 'هذه الميزة لها وضعان',
+    aiCardTitle: 'AI (DeepSeek)',
+    aiCardDesc: 'المفاهيم بـ DeepSeek',
+    localCardTitle: 'محلي',
+    localCardDesc: 'استخراج بالكلمات',
+    startLocal: 'ابدأ محلي',
+    localActive: 'الوضع المحلي نشط',
+    extractingLocal: 'جارٍ استخراج الكلمات…',
+    switchToLocal: 'تبديل إلى المحلي',
+    switchToAi: 'تبديل إلى AI',
   },
 };
 
@@ -235,6 +281,9 @@ export default function MindMap({
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const flowRef = useRef<HTMLDivElement>(null);
 
+  // ===== حالت لوکال =====
+  const [localMode, setLocalMode] = useState(false);
+
   const plainText = useMemo(() => {
     return rawHtml
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -262,13 +311,19 @@ export default function MindMap({
     [onNodeClick, setNodes, setEdges]
   );
 
+  // ===== استخراج — لوکال یا AI =====
   const handleExtract = useCallback(async () => {
     if (!plainText || loading) return;
     setLoading(true);
     setError('');
     setProgress(null);
     try {
-      const result = await extractMindMap(plainText, mode, (p) => setProgress(p));
+      let result: MindMapData;
+      if (localMode || !getApiKey()) {
+        result = extractLocalMindMap(plainText, 25, 40);
+      } else {
+        result = await extractMindMap(plainText, mode, (p) => setProgress(p));
+      }
       setData(result);
       applyLayoutToCurrent(layoutMode, result);
     } catch (e: any) {
@@ -277,9 +332,9 @@ export default function MindMap({
       setLoading(false);
       setProgress(null);
     }
-  }, [plainText, loading, mode, layoutMode, applyLayoutToCurrent]);
+  }, [plainText, loading, mode, layoutMode, localMode, applyLayoutToCurrent]);
 
-  // Apply layout when layoutMode changes (only if data exists)
+  // ===== اعمال مجدد چیدمان با تغییر layoutMode =====
   useEffect(() => {
     if (data && nodes.length > 0) {
       applyLayoutToCurrent(layoutMode, data);
@@ -287,7 +342,7 @@ export default function MindMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutMode]);
 
-  // Search + Type Filter styling
+  // ===== جستجو + فیلتر نوع =====
   useEffect(() => {
     setNodes((prev) =>
       prev.map((n) => {
@@ -420,36 +475,85 @@ export default function MindMap({
 
   const hasKey = typeof window !== 'undefined' && !!getApiKey();
 
-  if (!hasKey && !data) {
+  // ===== حالت ۱: بدون کلید و بدون لوکال — نمایش دو کارت =====
+  if (!hasKey && !data && !localMode) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-6 text-center dark:border-amber-800 dark:bg-amber-950/40">
-        <Key size={28} className="text-amber-500" />
-        <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">{t.needKey}</p>
-        <a
-          href={`/${locale}/settings/`}
-          className="mt-2 rounded-md bg-amber-600 px-4 py-2 text-xs font-medium text-white hover:bg-amber-700"
-        >
-          {t.needKeyBtn} →
-        </a>
+      <div className="flex h-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-6 text-center dark:border-amber-800 dark:bg-amber-950/40">
+        <Sparkles size={28} className="text-amber-500" />
+        <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+          {t.twoModesTitle}
+        </p>
+        <div className="grid w-full max-w-md grid-cols-2 gap-2">
+          {/* AI Card */}
+          <div className="rounded-lg border-2 border-purple-200 bg-purple-50/50 p-3 text-start dark:border-purple-800 dark:bg-purple-950/20">
+            <div className="mb-1 flex items-center gap-1.5">
+              <Sparkles size={14} className="text-purple-500" />
+              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                {t.aiCardTitle}
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-600 dark:text-slate-400">
+              {t.aiCardDesc}
+            </p>
+            <a
+              href={`/${locale}/settings/`}
+              className="mt-2 inline-block rounded-md bg-purple-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-purple-700"
+            >
+              {t.needKeyBtn} →
+            </a>
+          </div>
+
+          {/* Local Card */}
+          <div className="rounded-lg border-2 border-emerald-200 bg-emerald-50/50 p-3 text-start dark:border-emerald-800 dark:bg-emerald-950/20">
+            <div className="mb-1 flex items-center gap-1.5">
+              <Zap size={14} className="text-emerald-500" />
+              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                {t.localCardTitle}
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-600 dark:text-slate-400">
+              {t.localCardDesc}
+            </p>
+            <button
+              onClick={() => setLocalMode(true)}
+              className="mt-2 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700"
+            >
+              <Zap size={10} className="inline me-1" /> {t.startLocal}
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
 
+  // ===== حالت ۲: Loading =====
   if (loading) {
+    const isLocal = localMode || !getApiKey();
     const pct = progress && progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
     const isMerging = progress?.phase === 'merging';
     const isPreparing = progress?.phase === 'preparing';
+
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        {isMerging ? (
+        {isLocal ? (
+          <Loader2 size={32} className="animate-spin text-emerald-500" />
+        ) : isMerging ? (
           <Sparkles size={32} className="animate-pulse text-purple-500" />
         ) : (
           <Loader2 size={32} className="animate-spin text-purple-500" />
         )}
+
         <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
-          {isPreparing ? t.preparing : isMerging ? t.merging : t.extracting}
+          {isLocal
+            ? t.extractingLocal
+            : isPreparing
+            ? t.preparing
+            : isMerging
+            ? t.merging
+            : t.extracting}
         </p>
-        {progress && progress.total > 1 && (
+
+        {!isLocal && progress && progress.total > 1 && (
           <div className="w-full max-w-sm">
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="font-bold text-purple-700 dark:text-purple-300">
@@ -464,19 +568,33 @@ export default function MindMap({
               />
             </div>
             {progress.message && (
-              <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{progress.message}</p>
-            )}
-            {progress.estimatedSecondsLeft !== undefined && progress.estimatedSecondsLeft > 0 && (
-              <p className="mt-1 flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                <Clock size={10} /> {t.eta}: ~{progress.estimatedSecondsLeft} {t.seconds}
+              <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                {progress.message}
               </p>
             )}
+            {progress.estimatedSecondsLeft !== undefined &&
+              progress.estimatedSecondsLeft > 0 && (
+                <p className="mt-1 flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <Clock size={10} /> {t.eta}: ~{progress.estimatedSecondsLeft} {t.seconds}
+                </p>
+              )}
           </div>
+        )}
+
+        {isLocal && (
+          <p className="max-w-xs text-[11px] text-slate-500 dark:text-slate-400">
+            {locale === 'fa'
+              ? 'استخراج کلیدواژه‌ای سریع است — چند ثانیه صبر کنید'
+              : locale === 'ar'
+              ? 'استخراج الكلمات سريع — انتظر ثوانٍ'
+              : 'Keyword extraction is fast — wait a few seconds'}
+          </p>
         )}
       </div>
     );
   }
 
+  // ===== حالت ۳: Error =====
   if (error && !data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg border border-red-300 bg-red-50 p-6 text-center dark:border-red-800 dark:bg-red-950/40">
@@ -501,11 +619,17 @@ export default function MindMap({
     );
   }
 
+  // ===== حالت ۴: Empty (بدون استخراج بعد از انتخاب لوکال یا AI) =====
   if (!data) {
     const sizeK = Math.round(plainText.length / 1000);
+    const isLocal = localMode || !getApiKey();
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
-        <Sparkles size={32} className="text-purple-500" />
+        {isLocal ? (
+          <Zap size={32} className="text-emerald-500" />
+        ) : (
+          <Sparkles size={32} className="text-purple-500" />
+        )}
         <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{t.emptyTitle}</p>
         <p className="max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
           {t.emptyDesc}
@@ -513,51 +637,83 @@ export default function MindMap({
         <p className="text-[11px] text-slate-400">
           ({sizeK.toLocaleString('fa-IR')} {locale === 'fa' ? 'کاراکتر' : 'chars'})
         </p>
-        <div className="mt-2 w-full max-w-md">
-          <p className="mb-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-            {t.chooseMode}
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            {(['quick', 'balanced', 'full'] as ExtractMode[]).map((m) => {
-              const cfg = modeLabels[m];
-              const Icon = cfg.icon;
-              const active = mode === m;
-              return (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-2.5 text-center transition ${
-                    active
-                      ? 'border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-purple-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                  }`}
-                >
-                  <Icon size={18} />
-                  <span className="text-xs font-bold">{cfg.name}</span>
-                  <span className="text-[10px] opacity-80">{cfg.desc}</span>
-                  <span className="text-[9px] opacity-70">{cfg.time}</span>
-                </button>
-              );
-            })}
+
+        {/* بنر حالت لوکال */}
+        {isLocal && (
+          <div className="w-full max-w-md rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+            <Zap size={12} className="inline me-1" />
+            {t.localActive}
           </div>
-        </div>
+        )}
+
+        {/* انتخاب mode (فقط AI) */}
+        {!isLocal && (
+          <div className="mt-2 w-full max-w-md">
+            <p className="mb-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              {t.chooseMode}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {(['quick', 'balanced', 'full'] as ExtractMode[]).map((m) => {
+                const cfg = modeLabels[m];
+                const Icon = cfg.icon;
+                const active = mode === m;
+                return (
+                  <button
+                    key={m}
+                    onClick={() => setMode(m)}
+                    className={`flex flex-col items-center gap-1 rounded-lg border-2 p-2.5 text-center transition ${
+                      active
+                        ? 'border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-purple-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span className="text-xs font-bold">{cfg.name}</span>
+                    <span className="text-[10px] opacity-80">{cfg.desc}</span>
+                    <span className="text-[9px] opacity-70">{cfg.time}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <button
           onClick={handleExtract}
           disabled={!plainText}
-          className="mt-2 flex items-center gap-2 rounded-lg bg-gradient-to-l from-purple-600 to-indigo-600 px-6 py-2.5 text-sm font-medium text-white shadow-lg transition hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50"
+          className={`mt-2 flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium text-white shadow-lg transition disabled:opacity-50 ${
+            isLocal
+              ? 'bg-gradient-to-l from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700'
+              : 'bg-gradient-to-l from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700'
+          }`}
         >
-          <Sparkles size={14} /> {t.extract}
+          {isLocal ? <Zap size={14} /> : <Sparkles size={14} />}
+          {t.extract}
+        </button>
+
+        {/* سوییچ بین AI و لوکال */}
+        <button
+          onClick={() => setLocalMode(!localMode)}
+          className="text-[11px] text-slate-500 underline hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+        >
+          {isLocal ? t.switchToAi : t.switchToLocal}
         </button>
       </div>
     );
   }
 
+  // ===== حالت ۵: نمایش گراف =====
+  const isLocal = localMode || !getApiKey();
   return (
     <div className="flex h-full flex-col">
       {/* Row 1: Stats + Export */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <Sparkles size={12} className="text-purple-500" />
+          {isLocal ? (
+            <Zap size={12} className="text-emerald-500" />
+          ) : (
+            <Sparkles size={12} className="text-purple-500" />
+          )}
           <span className="font-bold text-slate-900 dark:text-white">
             {data.nodes.length} {t.nodes}
           </span>
@@ -565,6 +721,11 @@ export default function MindMap({
           <span className="font-medium text-slate-600 dark:text-slate-400">
             {data.edges.length} {t.edges}
           </span>
+          {isLocal && (
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-medium text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+              {t.localCardTitle}
+            </span>
+          )}
         </div>
         <div className="flex gap-1">
           <button

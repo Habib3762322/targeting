@@ -8,6 +8,7 @@ import SettingsPage from './SettingsPage';
 import TracePage from './TracePage';
 import CitationsPage from './CitationsPage';
 import RagChat from './RagChat';
+import KnowledgeGraphPage from './KnowledgeGraphPage';
 import GuidePage from './GuidePage';
 
 export default function SlugContent({ slug, locale }: { slug: string[]; locale: string }) {
@@ -61,6 +62,10 @@ export default function SlugContent({ slug, locale }: { slug: string[]; locale: 
 
   if (slug[0] === 'search' && slug[1] === 'trace') {
     return <TracePage locale={locale} />;
+  }
+
+  if (slug[0] === 'search' && slug[1] === 'knowledge-graph') {
+    return <KnowledgeGraphPage locale={locale} />;
   }
 
   if (slug[0] === 'search' && slug[1]) {

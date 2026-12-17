@@ -2,44 +2,26 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  Send,
-  Plus,
-  Trash2,
-  MessageSquare,
-  Loader2,
-  Database,
-  AlertCircle,
-  FileText,
-  ExternalLink,
-  Sparkles,
-  BookOpen,
-  Scale,
-  User,
-  GitCompare,
-  ListChecks,
-  Tag,
+  Send, Plus, Trash2, MessageSquare, Loader2, Database, AlertCircle,
+  FileText, ExternalLink, Sparkles, BookOpen, Scale, User, GitCompare,
+  ListChecks, Tag, Zap, Key, Settings,
 } from 'lucide-react';
 import { askRag, getRagStats, type RagMode } from '@/lib/rag-engine';
+import { askLocalRag, type LocalSentence } from '@/lib/local-rag';
 import {
-  listConversations,
-  createConversation,
-  saveConversation,
-  deleteConversation,
-  newMessage,
-  type RagConversation,
-  type RagMessage,
+  listConversations, createConversation, saveConversation,
+  deleteConversation, newMessage,
+  type RagConversation, type RagMessage,
 } from '@/lib/rag-history';
 import { getApiKey } from '@/lib/deepseek';
+import ModePromptModal, { type ModeChoice } from './ModePromptModal';
 
 const RAG_MODE_KEY = 'rag_mode';
+const RAG_PREF_KEY = 'rag_mode_preference';
 
 const TYPE_ICONS: Record<string, any> = {
-  تعریف: BookOpen,
-  ادله: Scale,
-  'نظر نویسنده': User,
-  مقایسه: GitCompare,
-  شرایط: ListChecks,
-  عمومی: Tag,
+  تعریف: BookOpen, ادله: Scale, 'نظر نویسنده': User,
+  مقایسه: GitCompare, شرایط: ListChecks, عمومی: Tag,
 };
 
 const UI = {
@@ -51,11 +33,11 @@ const UI = {
     empty: 'هنوز گفتگویی نداری',
     emptyHint: 'روی «گفتگوی جدید» کلیک کن یا سؤالت را بپرس',
     placeholder: 'سؤالت را از منابع بپرس...',
-    thinking: 'در حال جستجو در منابع و تدوین پاسخ...',
+    thinking: 'در حال جستجو در منابع…',
     sources: 'منابع استفاده‌شده',
     you: 'شما',
     ai: 'دستیار',
-    needKey: 'برای فعال‌سازی، کلید DeepSeek را در تنظیمات وارد کنید',
+    needKey: 'برای فعال‌سازی حالت AI، کلید DeepSeek را در تنظیمات وارد کنید',
     needKeyBtn: 'رفتن به تنظیمات',
     noChunks: 'هنوز هیچ فایلی برای RAG پردازش نشده',
     noChunksHint: 'اسکریپت scripts/build_chunks.py باید اجرا شود',
@@ -64,6 +46,17 @@ const UI = {
     deleteConfirm: 'این گفتگو حذف شود؟',
     detectedType: 'نوع سؤال:',
     retrievalLoop: (n: number) => (n > 1 ? `${n} دور بازیابی` : '۱ دور بازیابی'),
+    // Local mode
+    aiMode: 'حالت AI',
+    localMode: 'حالت لوکال',
+    localResponseHeader: (n: number, dur: number) =>
+      `📚 ${n} جمله مرتبط از منابع (حالت لوکال · ${(dur / 1000).toFixed(2)} ثانیه)`,
+    localNoResults: 'در منابع موجود پاسخ پیدا نشد.',
+    localModeActive: 'حالت لوکال فعال است — بدون استفاده از AI',
+    localToggleTip: 'تغییر حالت بین AI و لوکال',
+    switchToAi: 'تغییر به AI',
+    switchToLocal: 'تغییر به لوکال',
+    localModeDescription: 'فقط متن اصلی از منابع (بدون تولید AI)',
   },
   en: {
     title: 'Chat with Sources',
@@ -71,13 +64,13 @@ const UI = {
     newChat: 'New chat',
     conversations: 'Conversations',
     empty: 'No conversations yet',
-    emptyHint: 'Click "New chat" or just ask',
+    emptyHint: 'Click "New chat" or ask',
     placeholder: 'Ask from sources...',
-    thinking: 'Searching sources and drafting answer...',
+    thinking: 'Searching sources…',
     sources: 'Sources used',
     you: 'You',
     ai: 'Assistant',
-    needKey: 'Set DeepSeek API key in Settings',
+    needKey: 'Set DeepSeek API key in Settings to enable AI mode',
     needKeyBtn: 'Go to Settings',
     noChunks: 'No files processed for RAG yet',
     noChunksHint: 'Run scripts/build_chunks.py first',
@@ -85,21 +78,31 @@ const UI = {
     modes: { quick: 'Quick', balanced: 'Balanced', full: 'Full' },
     deleteConfirm: 'Delete this conversation?',
     detectedType: 'Question type:',
-    retrievalLoop: (n: number) => (n > 1 ? `${n} retrieval loops` : '1 retrieval loop'),
+    retrievalLoop: (n: number) => (n > 1 ? `${n} loops` : '1 loop'),
+    aiMode: 'AI mode',
+    localMode: 'Local mode',
+    localResponseHeader: (n: number, dur: number) =>
+      `📚 ${n} relevant sentences from sources (Local mode · ${(dur / 1000).toFixed(2)}s)`,
+    localNoResults: 'No answer found in sources.',
+    localModeActive: 'Local mode active — no AI used',
+    localToggleTip: 'Switch between AI and Local mode',
+    switchToAi: 'Switch to AI',
+    switchToLocal: 'Switch to Local',
+    localModeDescription: 'Only original text from sources (no AI generation)',
   },
   ar: {
     title: 'المحادثة مع المصادر',
-    subtitle: 'المساعد يجيب فقط من مصادر لوحة التحكم',
+    subtitle: 'المساعد يجيب فقط من مصادر اللوحة',
     newChat: 'محادثة جديدة',
     conversations: 'المحادثات',
     empty: 'لا توجد محادثات',
     emptyHint: 'انقر «محادثة جديدة» أو اسأل',
     placeholder: 'اسأل من المصادر...',
-    thinking: 'يبحث في المصادر ويصيغ الإجابة...',
+    thinking: 'يبحث في المصادر…',
     sources: 'المصادر المستخدمة',
     you: 'أنت',
     ai: 'المساعد',
-    needKey: 'أدخل مفتاح DeepSeek في الإعدادات',
+    needKey: 'أدخل مفتاح DeepSeek في الإعدادات لتفعيل وضع AI',
     needKeyBtn: 'الإعدادات',
     noChunks: 'لا توجد ملفات معالجة للـ RAG',
     noChunksHint: 'قم بتشغيل scripts/build_chunks.py',
@@ -108,6 +111,16 @@ const UI = {
     deleteConfirm: 'حذف هذه المحادثة؟',
     detectedType: 'نوع السؤال:',
     retrievalLoop: (n: number) => (n > 1 ? `${n} دورات استرجاع` : 'دورة واحدة'),
+    aiMode: 'وضع AI',
+    localMode: 'الوضع المحلي',
+    localResponseHeader: (n: number, dur: number) =>
+      `📚 ${n} جملة مرتبطة من المصادر (الوضع المحلي · ${(dur / 1000).toFixed(2)} ث)`,
+    localNoResults: 'لم يتم العثور على إجابة في المصادر.',
+    localModeActive: 'الوضع المحلي نشط — بدون AI',
+    localToggleTip: 'التبديل بين AI والمحلي',
+    switchToAi: 'تبديل إلى AI',
+    switchToLocal: 'تبديل إلى المحلي',
+    localModeDescription: 'النص الأصلي فقط من المصادر (بدون توليد AI)',
   },
 };
 
@@ -126,21 +139,24 @@ export default function RagChat({ locale }: { locale: string }) {
   } | null>(null);
   const [error, setError] = useState('');
   const [stats, setStats] = useState<{
-    totalFiles: number;
-    totalChunks: number;
-    ready: boolean;
+    totalFiles: number; totalChunks: number; ready: boolean;
   } | null>(null);
   const [mode, setMode] = useState<RagMode>('balanced');
   const [hasKey, setHasKey] = useState(false);
+
+  // ===== حالت لوکال =====
+  const [localMode, setLocalMode] = useState(false);
+  const [showModePrompt, setShowModePrompt] = useState(false);
+  const [pendingQuery, setPendingQuery] = useState('');
 
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setHasKey(!!getApiKey());
     const saved = localStorage.getItem(RAG_MODE_KEY) as RagMode;
-    if (saved === 'quick' || saved === 'balanced' || saved === 'full') {
-      setMode(saved);
-    }
+    if (saved === 'quick' || saved === 'balanced' || saved === 'full') setMode(saved);
+    const pref = localStorage.getItem(RAG_PREF_KEY);
+    if (pref === 'local') setLocalMode(true);
     listConversations().then(setConversations);
     getRagStats().then(setStats);
   }, []);
@@ -151,9 +167,23 @@ export default function RagChat({ locale }: { locale: string }) {
 
   const changeMode = (m: RagMode) => {
     setMode(m);
-    try {
-      localStorage.setItem(RAG_MODE_KEY, m);
-    } catch {}
+    try { localStorage.setItem(RAG_MODE_KEY, m); } catch {}
+  };
+
+  const switchToLocal = () => {
+    setLocalMode(true);
+    try { localStorage.setItem(RAG_PREF_KEY, 'local'); } catch {}
+    setError('');
+  };
+
+  const switchToAi = () => {
+    if (!getApiKey()) {
+      window.location.href = `/${locale}/settings/`;
+      return;
+    }
+    setLocalMode(false);
+    try { localStorage.setItem(RAG_PREF_KEY, 'ai'); } catch {}
+    setError('');
   };
 
   const handleNewChat = async () => {
@@ -174,20 +204,31 @@ export default function RagChat({ locale }: { locale: string }) {
     if (!confirm(t.deleteConfirm)) return;
     await deleteConversation(id);
     setConversations(await listConversations());
-    if (currentId === id) {
-      setCurrentId(null);
-      setMessages([]);
+    if (currentId === id) { setCurrentId(null); setMessages([]); }
+  };
+
+  // ===== ذخیره گفتگو در IndexedDB =====
+  const persistConversation = async (firstQuery: string, allMessages: RagMessage[]) => {
+    let convId = currentId;
+    let conv: RagConversation | null = null;
+    if (!convId) {
+      conv = await createConversation(firstQuery);
+      convId = conv.id;
+      conv.messages = allMessages;
+    } else {
+      conv = conversations.find((c) => c.id === convId) || null;
+      if (conv) conv.messages = allMessages;
+    }
+    if (conv) {
+      await saveConversation(conv);
+      setCurrentId(convId);
+      setConversations(await listConversations());
     }
   };
 
-  const handleSend = async () => {
-    const q = input.trim();
+  // ===== منطق ارسال — لوکال یا AI =====
+  const sendQuery = async (q: string) => {
     if (!q || loading) return;
-
-    if (!getApiKey()) {
-      setError(t.needKey);
-      return;
-    }
 
     setInput('');
     setError('');
@@ -200,16 +241,57 @@ export default function RagChat({ locale }: { locale: string }) {
     setStreamingAnalysis(null);
 
     try {
+      // ===== حالت لوکال =====
+      if (localMode || !getApiKey()) {
+        const result = await askLocalRag(q, mode);
+
+        if (result.sentences.length === 0) {
+          const aiMsg = newMessage('assistant', t.localNoResults, []);
+          const finalMessages = [...newMessages, aiMsg];
+          setMessages(finalMessages);
+          await persistConversation(q, finalMessages);
+          return;
+        }
+
+        // فرمت‌بندی پاسخ لوکال — جملات رتبه‌بندی‌شده
+        const lines: string[] = [t.localResponseHeader(result.sentences.length, result.durationMs)];
+        result.sentences.slice(0, 10).forEach((s: LocalSentence, i: number) => {
+          lines.push('');
+          lines.push(`${i + 1}. «${s.text}»`);
+          lines.push(`   — [${s.fileNumber}] ${s.fileLabel}`);
+        });
+        const summary = lines.join('\n');
+
+        // منابع یکتا
+        const seen = new Set<string>();
+        const sources = result.sentences
+          .filter((s) => {
+            if (seen.has(s.fileNumber)) return false;
+            seen.add(s.fileNumber);
+            return true;
+          })
+          .map((s) => ({
+            fileNumber: s.fileNumber,
+            fileLabel: s.fileLabel,
+            filePath: s.filePath,
+            chunksUsed: result.sentences.filter((x) => x.fileNumber === s.fileNumber).length,
+          }));
+
+        const aiMsg = newMessage('assistant', summary, sources);
+        const finalMessages = [...newMessages, aiMsg];
+        setMessages(finalMessages);
+        await persistConversation(q, finalMessages);
+        return;
+      }
+
+      // ===== حالت AI (DeepSeek) =====
       const history = messages.map((m) => ({
         role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
         content: m.content,
       }));
 
-      const answer = await askRag(q, mode, history, (chunk) => {
-        setStreaming(chunk);
-      });
+      const answer = await askRag(q, mode, history, (chunk) => { setStreaming(chunk); });
 
-      // نمایش تحلیل نوع سؤال
       setStreamingAnalysis({
         typeLabel: answer.analysis.typeLabel,
         retrievalLoop: answer.retrievalLoop,
@@ -228,28 +310,42 @@ export default function RagChat({ locale }: { locale: string }) {
       const finalMessages = [...newMessages, aiMsg];
       setMessages(finalMessages);
       setStreaming('');
-
-      let convId = currentId;
-      let conv: RagConversation | null = null;
-      if (!convId) {
-        conv = await createConversation(q);
-        convId = conv.id;
-        conv.messages = finalMessages;
-      } else {
-        conv = conversations.find((c) => c.id === convId) || null;
-        if (conv) conv.messages = finalMessages;
-      }
-      if (conv) {
-        await saveConversation(conv);
-        setCurrentId(convId);
-        setConversations(await listConversations());
-      }
+      await persistConversation(q, finalMessages);
     } catch (e: any) {
       setError(e.message || 'خطای ناشناخته');
       setStreaming('');
       setStreamingAnalysis(null);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // ===== handleSend اصلی =====
+  const handleSend = async () => {
+    const q = input.trim();
+    if (!q || loading) return;
+
+    // اگر کلید نیست و حالت لوکال هم نیست → نمایش Modal
+    if (!getApiKey() && !localMode) {
+      setPendingQuery(q);
+      setShowModePrompt(true);
+      return;
+    }
+
+    await sendQuery(q);
+  };
+
+  // ===== پردازش انتخاب کاربر در Modal =====
+  const handleModalChoice = async (choice: ModeChoice, remember: boolean) => {
+    if (remember) {
+      try { localStorage.setItem(RAG_PREF_KEY, choice); } catch {}
+    }
+    if (choice === 'local') {
+      setLocalMode(true);
+      setShowModePrompt(false);
+      const q = pendingQuery;
+      setPendingQuery('');
+      if (q) await sendQuery(q);
     }
   };
 
@@ -260,14 +356,13 @@ export default function RagChat({ locale }: { locale: string }) {
     }
   };
 
+  // ===== حالت بدون chunks =====
   if (stats && !stats.ready) {
     return (
       <div className="mx-auto max-w-3xl p-6">
         <div className="flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-red-300 bg-red-50 p-12 text-center dark:border-red-800 dark:bg-red-950/40">
           <Database size={40} className="text-red-500" />
-          <p className="text-base font-bold text-red-800 dark:text-red-200">
-            {t.noChunks}
-          </p>
+          <p className="text-base font-bold text-red-800 dark:text-red-200">{t.noChunks}</p>
           <p className="text-sm text-red-700 dark:text-red-300">{t.noChunksHint}</p>
         </div>
       </div>
@@ -287,7 +382,36 @@ export default function RagChat({ locale }: { locale: string }) {
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* حالت AI / لوکال */}
+          {hasKey ? (
+            <div className="flex items-center gap-0.5 rounded-lg border border-slate-300 bg-white p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-800">
+              <button
+                onClick={switchToAi}
+                className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition ${
+                  !localMode ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+                }`}
+                title={t.aiMode}
+              >
+                <Sparkles size={10} /> AI
+              </button>
+              <button
+                onClick={switchToLocal}
+                className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition ${
+                  localMode ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+                }`}
+                title={t.localMode}
+              >
+                <Zap size={10} /> {t.localMode}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <Zap size={12} /> {t.localModeActive}
+            </div>
+          )}
+
+          {/* حالت RAG */}
           <div className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">
             {(['quick', 'balanced', 'full'] as RagMode[]).map((m) => (
               <button
@@ -303,6 +427,7 @@ export default function RagChat({ locale }: { locale: string }) {
               </button>
             ))}
           </div>
+
           <button
             onClick={handleNewChat}
             className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
@@ -313,6 +438,7 @@ export default function RagChat({ locale }: { locale: string }) {
       </div>
 
       <div className="flex gap-3">
+        {/* Sidebar */}
         <aside className="hidden w-56 shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 lg:flex">
           <h2 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-300">
             <MessageSquare size={12} className="inline me-1" />
@@ -349,12 +475,20 @@ export default function RagChat({ locale }: { locale: string }) {
           </div>
         </aside>
 
+        {/* Main chat */}
         <div className="flex h-[calc(100vh-220px)] min-h-[500px] flex-1 flex-col rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
-            {!hasKey && (
+            {/* پیام بدون کلید و بدون حالت لوکال */}
+            {!hasKey && !localMode && (
               <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 <Sparkles size={14} className="shrink-0" />
                 <span className="flex-1">{t.needKey}</span>
+                <button
+                  onClick={switchToLocal}
+                  className="shrink-0 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700"
+                >
+                  <Zap size={10} className="inline me-1" /> {t.switchToLocal}
+                </button>
                 <a
                   href={`/${locale}/settings/`}
                   className="shrink-0 rounded bg-amber-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-amber-700"
@@ -364,15 +498,29 @@ export default function RagChat({ locale }: { locale: string }) {
               </div>
             )}
 
+            {/* نشانگر حالت لوکال */}
+            {localMode && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <Zap size={14} className="shrink-0" />
+                <span className="flex-1">
+                  <strong>{t.localModeActive}</strong> — {t.localModeDescription}
+                </span>
+                {hasKey && (
+                  <button
+                    onClick={switchToAi}
+                    className="shrink-0 rounded bg-purple-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-purple-700"
+                  >
+                    <Sparkles size={10} className="inline me-1" /> {t.switchToAi}
+                  </button>
+                )}
+              </div>
+            )}
+
             {messages.length === 0 && !streaming && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
                 <Sparkles size={40} className="text-blue-500" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {t.empty}
-                </p>
-                <p className="max-w-sm text-xs text-slate-500 dark:text-slate-400">
-                  {t.emptyHint}
-                </p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t.empty}</p>
+                <p className="max-w-sm text-xs text-slate-500 dark:text-slate-400">{t.emptyHint}</p>
               </div>
             )}
 
@@ -408,9 +556,7 @@ export default function RagChat({ locale }: { locale: string }) {
                         {msg.sources.map((s, i) => (
                           <a
                             key={i}
-                            href={`/${locale}/${s.filePath}/?file=${encodeURIComponent(
-                              s.fileNumber
-                            )}`}
+                            href={`/${locale}/${s.filePath}/?file=${encodeURIComponent(s.fileNumber)}`}
                             className="group flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 transition hover:border-blue-400 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
                             title={s.fileLabel}
                           >
@@ -503,6 +649,15 @@ export default function RagChat({ locale }: { locale: string }) {
           </div>
         </div>
       </div>
+
+      {showModePrompt && (
+        <ModePromptModal
+          locale={locale}
+          featureName="چت با منابع"
+          onChoose={handleModalChoice}
+          onClose={() => setShowModePrompt(false)}
+        />
+      )}
     </div>
   );
 }
