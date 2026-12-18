@@ -238,6 +238,20 @@ export async function askRag(
   let searchResults = fuse.search(query).slice(0, topK);
   let retrievalLoop = 1;
 
+  // ===== F6-D: RRF سه‌سیگنالی (کلیدواژه + مفهوم + PPR) =====
+  try {
+    const kg = await getCachedKG();
+    if (kg && kg.concepts.length > 0) {
+      const { searchWithRRF } = await import('./rrf-search');
+      const rrfResults = await searchWithRRF(query, kg, topK, fuse);
+      if (rrfResults.length > 0) {
+        searchResults = rrfResults;
+      }
+    }
+  } catch (e) {
+    // در صورت خطا، Fuse.js (که از قبل داریم) ادامه می‌دهد
+  }
+
   // ===== Graph RAG: گسترش پرسش با مفاهیم مرتبط از گراف دانش =====
   const kgRelated = await expandQueryWithKG(query);
   if (kgRelated.length > 0 && searchResults.length < topK) {

@@ -40,3 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 *.bak*
+*.bak*
+frontend/public/files/
+frontend/public/manifest.json
+frontend/public/chunks.json
+frontend/node_modules/
+frontend/.next/
+frontend/out/

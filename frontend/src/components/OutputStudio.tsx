@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import {
   Headphones, FileText, Layers, Play, Square, Loader2, FileDown,
   Download, Sparkles, Info, FolderOpen, RotateCcw, ChevronRight,
+  Search as SearchIcon, AlertTriangle, Lightbulb, HelpCircle, AlertCircle,
 } from 'lucide-react';
 import { loadChunks, type Chunk } from '@/lib/rag-engine';
 import { tokenize } from '@/lib/stopwords';
@@ -15,17 +16,22 @@ import {
   extractFlashcards, extractStudySummary, summaryToWordHtml, flashcardsToWordHtml,
   type Flashcard, type StudySummary,
 } from '@/lib/output-studio';
+import {
+  extractResearchGaps, gapsToWordHtml,
+  type GapAnalysis, type GapType,
+} from '@/lib/research-gaps';
 import FilePickerModal, { type PickedFile } from './FilePickerModal';
 
-type Tab = 'podcast' | 'flashcards' | 'summary';
+type Tab = 'podcast' | 'flashcards' | 'summary' | 'gaps';
 
 const UI = {
   fa: {
     title: 'کارگاه خروجی',
-    subtitle: 'از منابع، پادکست، فلش‌کارت و خلاصه مطالعاتی بساز',
+    subtitle: 'از منابع، پادکست، فلش‌کارت، خلاصه مطالعاتی و شکاف‌های پژوهشی بساز',
     tabPodcast: 'پادکست',
     tabFlashcards: 'فلش‌کارت',
-    tabSummary: 'خلاصه مطالعاتی',
+    tabSummary: 'خلاصه',
+    tabGaps: 'شکاف پژوهشی',
     pickFiles: 'انتخاب فایل‌ها',
     noFiles: 'ابتدا فایل‌ها را انتخاب کنید',
     topic: 'موضوع (اختیاری)',
@@ -39,29 +45,47 @@ const UI = {
     lines: 'خط',
     cards: 'کارت',
     points: 'نکته',
+    gaps: 'شکاف',
     empty: 'هنوز چیزی تولید نشده',
     emptyHint: 'فایل‌ها را انتخاب کنید و روی «تولید» بزنید',
-    podcastTitle: 'پادکست صوتی',
-    podcastDesc: 'خلاصه صوتی موضوع از منابع منتخب (TTS — لوکال، بدون API)',
+    podcastDesc: 'خلاصه صوتی موضوع (TTS — لوکال، بدون API)',
     flashcardsDesc: 'استخراج خودکار پرسش و پاسخ از منابع',
-    summaryDesc: 'نکات کلیدی از منابع به صورت فهرست',
+    summaryDesc: 'نکات کلیدی به صورت فهرست',
+    gapsDesc: 'استخراج محدودیت‌ها، مسائل باز و پیشنهادهای پژوهشی از متن',
     notSupported: 'مرورگر شما از TTS پشتیبانی نمی‌کند',
     fileFilter: 'فیلتر بر اساس کلمه کلیدی (اختیاری)',
     fileFilterPlaceholder: 'مثلاً: بلوغ',
     fileCount: (n: number) => `${n} فایل انتخاب شده`,
-    removeFile: 'حذف',
     noChunksInSelection: 'در فایل‌های انتخابی، بخشی یافت نشد',
+    // Gaps
+    gapTypeFilter: 'نوع شکاف:',
+    gapAll: 'همه',
+    gapLimitation: 'محدودیت‌ها',
+    gapOpenProblem: 'مسائل باز',
+    gapSuggestion: 'پیشنهادها',
+    gapSearch: 'جستجو در شکاف‌ها...',
+    gapMarker: 'نشانگر',
+    gapSource: 'منبع',
+    gapScanning: 'در حال اسکن شکاف‌ها…',
+    gapNoResults: 'شکافی یافت نشد',
+    gapFound: (n: number, files: number) => `${n} شکاف در ${files} فایل`,
+    gapOpenFile: 'باز کردن فایل',
+    gapType: 'نوع',
+    gapDownloadJson: 'JSON',
+    gapEmpty: 'برای استخراج شکاف‌های پژوهشی، روی «تولید» بزنید',
+    gapEmptyHint: 'شکاف‌ها بر اساس الگوهای محدودیت، مسئله باز و پیشنهاد در متن استخراج می‌شوند',
   },
   en: {
     title: 'Output Studio',
-    subtitle: 'Generate podcast, flashcards, and study summary from sources',
+    subtitle: 'Generate podcast, flashcards, study summary, and research gaps',
     tabPodcast: 'Podcast',
     tabFlashcards: 'Flashcards',
-    tabSummary: 'Study Summary',
+    tabSummary: 'Summary',
+    tabGaps: 'Research Gaps',
     pickFiles: 'Pick files',
     noFiles: 'First select files',
     topic: 'Topic (optional)',
-    topicPlaceholder: 'e.g., puberty condition, qada...',
+    topicPlaceholder: 'e.g., puberty condition...',
     generate: 'Generate',
     generating: 'Generating…',
     play: 'Play',
@@ -71,29 +95,46 @@ const UI = {
     lines: 'lines',
     cards: 'cards',
     points: 'points',
+    gaps: 'gaps',
     empty: 'Nothing generated yet',
     emptyHint: 'Pick files and click "Generate"',
-    podcastTitle: 'Audio Podcast',
-    podcastDesc: 'Audio summary from selected sources (TTS — local, no API)',
+    podcastDesc: 'Audio summary (TTS — local, no API)',
     flashcardsDesc: 'Auto-extract Q&A from sources',
-    summaryDesc: 'Key points from sources as a list',
+    summaryDesc: 'Key points as a list',
+    gapsDesc: 'Extract limitations, open problems, and research suggestions',
     notSupported: 'Your browser does not support TTS',
     fileFilter: 'Keyword filter (optional)',
     fileFilterPlaceholder: 'e.g., puberty',
     fileCount: (n: number) => `${n} files selected`,
-    removeFile: 'Remove',
     noChunksInSelection: 'No matching chunks in selected files',
+    gapTypeFilter: 'Gap type:',
+    gapAll: 'All',
+    gapLimitation: 'Limitations',
+    gapOpenProblem: 'Open Problems',
+    gapSuggestion: 'Suggestions',
+    gapSearch: 'Search in gaps...',
+    gapMarker: 'Marker',
+    gapSource: 'Source',
+    gapScanning: 'Scanning gaps…',
+    gapNoResults: 'No gaps found',
+    gapFound: (n: number, files: number) => `${n} gaps in ${files} files`,
+    gapOpenFile: 'Open file',
+    gapType: 'Type',
+    gapDownloadJson: 'JSON',
+    gapEmpty: 'Click "Generate" to extract research gaps',
+    gapEmptyHint: 'Gaps extracted from limitation, open problem, and suggestion patterns',
   },
   ar: {
     title: 'ورشة الإخراج',
-    subtitle: 'أنشئ بودكاست، بطاقات تعليمية، وملخص دراسة من المصادر',
+    subtitle: 'أنشئ بودكاست، بطاقات، ملخص، وفجوات بحثية',
     tabPodcast: 'بودكاست',
     tabFlashcards: 'بطاقات',
     tabSummary: 'ملخص',
+    tabGaps: 'فجوات بحثية',
     pickFiles: 'اختر الملفات',
     noFiles: 'اختر الملفات أولاً',
     topic: 'الموضوع (اختياري)',
-    topicPlaceholder: 'مثلاً: شرط البلوغ، القضاء...',
+    topicPlaceholder: 'مثلاً: شرط البلوغ...',
     generate: 'إنشاء',
     generating: 'جارٍ الإنشاء…',
     play: 'تشغيل',
@@ -103,18 +144,64 @@ const UI = {
     lines: 'سطر',
     cards: 'بطاقة',
     points: 'نقطة',
+    gaps: 'فجوة',
     empty: 'لم يتم إنشاء شيء بعد',
     emptyHint: 'اختر الملفات واضغط «إنشاء»',
-    podcastTitle: 'بودكاست صوتي',
-    podcastDesc: 'ملخص صوتي من المصادر المحددة (TTS — محلي)',
+    podcastDesc: 'ملخص صوتي (TTS — محلي)',
     flashcardsDesc: 'استخراج أسئلة وأجوبة تلقائياً',
-    summaryDesc: 'نقاط رئيسية من المصادر',
+    summaryDesc: 'نقاط رئيسية',
+    gapsDesc: 'استخراج القيود والمشاكل المفتوحة والاقتراحات',
     notSupported: 'متصفحك لا يدعم TTS',
     fileFilter: 'تصفية بكلمة مفتاحية (اختياري)',
     fileFilterPlaceholder: 'مثلاً: البلوغ',
     fileCount: (n: number) => `${n} ملف محدد`,
-    removeFile: 'حذف',
     noChunksInSelection: 'لم يتم العثور على أجزاء مطابقة',
+    gapTypeFilter: 'نوع الفجوة:',
+    gapAll: 'الكل',
+    gapLimitation: 'القيود',
+    gapOpenProblem: 'المشاكل المفتوحة',
+    gapSuggestion: 'الاقتراحات',
+    gapSearch: 'ابحث في الفجوات...',
+    gapMarker: 'علامة',
+    gapSource: 'مصدر',
+    gapScanning: 'جارٍ فحص الفجوات…',
+    gapNoResults: 'لا فجوات',
+    gapFound: (n: number, files: number) => `${n} فجوة في ${files} ملف`,
+    gapOpenFile: 'فتح الملف',
+    gapType: 'نوع',
+    gapDownloadJson: 'JSON',
+    gapEmpty: 'انقر «إنشاء» لاستخراج الفجوات',
+    gapEmptyHint: 'الفجوات مبنية على أنماط القيود والمشاكل المفتوحة والاقتراحات',
+  },
+};
+
+const GAP_TYPE_COLORS: Record<GapType, {
+  bg: string;
+  border: string;
+  text: string;
+  badge: string;
+  icon: any;
+}> = {
+  limitation: {
+    bg: 'bg-red-50 dark:bg-red-950/30',
+    border: 'border-red-400',
+    text: 'text-red-700 dark:text-red-300',
+    badge: 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300',
+    icon: AlertTriangle,
+  },
+  open_problem: {
+    bg: 'bg-amber-50 dark:bg-amber-950/30',
+    border: 'border-amber-400',
+    text: 'text-amber-700 dark:text-amber-300',
+    badge: 'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300',
+    icon: HelpCircle,
+  },
+  suggestion: {
+    bg: 'bg-emerald-50 dark:bg-emerald-950/30',
+    border: 'border-emerald-400',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    badge: 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300',
+    icon: Lightbulb,
   },
 };
 
@@ -130,18 +217,26 @@ export default function OutputStudio({ locale }: { locale: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // Podcast
   const [podcast, setPodcast] = useState<PodcastScript | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentLine, setCurrentLine] = useState(-1);
 
+  // Flashcards
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+
+  // Summary
   const [summary, setSummary] = useState<StudySummary | null>(null);
+
+  // Gaps
+  const [gapAnalysis, setGapAnalysis] = useState<GapAnalysis | null>(null);
+  const [gapTypeFilter, setGapTypeFilter] = useState<GapType | null>(null);
+  const [gapSearch, setGapSearch] = useState('');
 
   useEffect(() => {
     loadChunks().then((idx) => setAllChunks(idx.chunks));
   }, []);
 
-  // Chunks فیلتر شده
   const filteredChunks = useMemo(() => {
     if (selectedFiles.length === 0) return [];
     const fileNumbers = new Set(selectedFiles.map((f) => f.number));
@@ -157,10 +252,10 @@ export default function OutputStudio({ locale }: { locale: string }) {
   const handlePickApply = (files: PickedFile[]) => {
     setSelectedFiles(files);
     setShowPicker(false);
-    // Reset outputs
     setPodcast(null);
     setFlashcards([]);
     setSummary(null);
+    setGapAnalysis(null);
     setError('');
   };
 
@@ -172,7 +267,6 @@ export default function OutputStudio({ locale }: { locale: string }) {
     setLoading(true);
     setError('');
 
-    // اگر topic داده شده، فیلتر اضافی
     let chunks = filteredChunks;
     if (topic.trim()) {
       const topicTokens = tokenize(topic);
@@ -213,9 +307,17 @@ export default function OutputStudio({ locale }: { locale: string }) {
       } else if (tab === 'summary') {
         const sum = extractStudySummary(texts, title);
         setSummary(sum);
+      } else if (tab === 'gaps') {
+        const fileNumbers = selectedFiles.map((f) => f.number);
+        const analysis = await extractResearchGaps(undefined, {
+          fileNumbers,
+          typeFilter: gapTypeFilter,
+          searchText: topic.trim() || undefined,
+        });
+        setGapAnalysis(analysis);
       }
     } catch (e: any) {
-      setError(e.message || 'خطای ناشناخته');
+      setError(e.message || 'خطای ناخواسته');
     } finally {
       setLoading(false);
     }
@@ -250,6 +352,9 @@ export default function OutputStudio({ locale }: { locale: string }) {
     } else if (tab === 'flashcards' && flashcards.length > 0) {
       html = flashcardsToWordHtml(flashcards, topic || 'منابع');
       filename = `flashcards-${Date.now()}.doc`;
+    } else if (tab === 'gaps' && gapAnalysis) {
+      html = gapsToWordHtml(gapAnalysis);
+      filename = `research-gaps-${Date.now()}.doc`;
     } else {
       return;
     }
@@ -274,6 +379,9 @@ export default function OutputStudio({ locale }: { locale: string }) {
     } else if (tab === 'summary' && summary) {
       data = summary;
       filename = `study-summary-${Date.now()}.json`;
+    } else if (tab === 'gaps' && gapAnalysis) {
+      data = gapAnalysis;
+      filename = `research-gaps-${Date.now()}.json`;
     } else {
       return;
     }
@@ -289,7 +397,22 @@ export default function OutputStudio({ locale }: { locale: string }) {
   const hasOutput =
     (tab === 'podcast' && podcast) ||
     (tab === 'flashcards' && flashcards.length > 0) ||
-    (tab === 'summary' && summary);
+    (tab === 'summary' && summary) ||
+    (tab === 'gaps' && gapAnalysis);
+
+  // Gaps فیلتر
+  const filteredGapGroups = useMemo(() => {
+    if (!gapAnalysis) return [];
+    return gapAnalysis.groups.map((g) => ({
+      ...g,
+      gaps: gapSearch.trim()
+        ? g.gaps.filter((gap) =>
+            gap.text.toLowerCase().includes(gapSearch.toLowerCase()) ||
+            gap.marker.toLowerCase().includes(gapSearch.toLowerCase())
+          )
+        : g.gaps,
+    })).filter((g) => g.gaps.length > 0);
+  }, [gapAnalysis, gapSearch]);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -302,11 +425,12 @@ export default function OutputStudio({ locale }: { locale: string }) {
       </div>
 
       {/* Tabs */}
-      <div className="mb-4 flex gap-1 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
+      <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
         {([
           { id: 'podcast' as Tab, icon: Headphones, label: t.tabPodcast },
           { id: 'flashcards' as Tab, icon: Layers, label: t.tabFlashcards },
           { id: 'summary' as Tab, icon: FileText, label: t.tabSummary },
+          { id: 'gaps' as Tab, icon: AlertTriangle, label: t.tabGaps },
         ]).map(({ id, icon: Icon, label }) => (
           <button
             key={id}
@@ -314,7 +438,7 @@ export default function OutputStudio({ locale }: { locale: string }) {
               setTab(id);
               setError('');
             }}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition ${
+            className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition ${
               tab === id
                 ? 'bg-purple-600 text-white'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -392,6 +516,48 @@ export default function OutputStudio({ locale }: { locale: string }) {
           </div>
         </div>
 
+        {/* Gap type filter (only for gaps tab) */}
+        {tab === 'gaps' && (
+          <div className="mt-3">
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+              {t.gapTypeFilter}
+            </label>
+            <div className="flex flex-wrap gap-1">
+              <button
+                onClick={() => setGapTypeFilter(null)}
+                className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+                  gapTypeFilter === null
+                    ? 'bg-purple-600 text-white'
+                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {t.gapAll}
+              </button>
+              {(['limitation', 'open_problem', 'suggestion'] as GapType[]).map((gt) => {
+                const labels = {
+                  limitation: t.gapLimitation,
+                  open_problem: t.gapOpenProblem,
+                  suggestion: t.gapSuggestion,
+                };
+                const Icon = GAP_TYPE_COLORS[gt].icon;
+                return (
+                  <button
+                    key={gt}
+                    onClick={() => setGapTypeFilter(gt)}
+                    className={`flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition ${
+                      gapTypeFilter === gt
+                        ? 'bg-purple-600 text-white'
+                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    <Icon size={10} /> {labels[gt]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <button
           onClick={handleGenerate}
           disabled={loading || selectedFiles.length === 0}
@@ -399,7 +565,8 @@ export default function OutputStudio({ locale }: { locale: string }) {
         >
           {loading ? (
             <>
-              <Loader2 size={14} className="animate-spin" /> {t.generating}
+              <Loader2 size={14} className="animate-spin" />{' '}
+              {tab === 'gaps' ? t.gapScanning : t.generating}
             </>
           ) : (
             <>
@@ -425,8 +592,12 @@ export default function OutputStudio({ locale }: { locale: string }) {
       {!hasOutput && !loading && (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-900">
           <Sparkles size={40} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t.empty}</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t.emptyHint}</p>
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            {tab === 'gaps' ? t.gapEmpty : t.empty}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {tab === 'gaps' ? t.gapEmptyHint : t.emptyHint}
+          </p>
         </div>
       )}
 
@@ -466,7 +637,6 @@ export default function OutputStudio({ locale }: { locale: string }) {
               </button>
             </div>
           </div>
-
           <div className="space-y-2">
             {podcast.lines.map((line, i) => (
               <div
@@ -583,6 +753,112 @@ export default function OutputStudio({ locale }: { locale: string }) {
               </li>
             ))}
           </ol>
+        </div>
+      )}
+
+      {/* ===== Research Gaps ===== */}
+      {tab === 'gaps' && gapAnalysis && (
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                🔍 {t.gapFound(gapAnalysis.totalGaps, gapAnalysis.totalFiles)}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                زمان: {(gapAnalysis.durationMs / 1000).toFixed(2)} ثانیه
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleDownloadWord}
+                className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+              >
+                <FileDown size={12} /> {t.downloadWord}
+              </button>
+              <button
+                onClick={handleDownloadJson}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <Download size={12} className="inline me-1" /> {t.downloadJson}
+              </button>
+            </div>
+          </div>
+
+          {/* Gap search */}
+          <div className="relative mb-3">
+            <SearchIcon
+              size={12}
+              className="absolute start-2 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={gapSearch}
+              onChange={(e) => setGapSearch(e.target.value)}
+              placeholder={t.gapSearch}
+              className="w-full rounded-md border border-slate-300 bg-white py-1.5 pe-3 ps-7 text-xs focus:border-purple-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
+
+          {filteredGapGroups.length === 0 && (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center dark:border-slate-700 dark:bg-slate-800/40">
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.gapNoResults}</p>
+            </div>
+          )}
+
+          <div className="space-y-5">
+            {filteredGapGroups.map((group) => {
+              const colors = GAP_TYPE_COLORS[group.type];
+              const Icon = colors.icon;
+              return (
+                <div key={group.type}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <Icon size={14} className={colors.text} />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {group.label}
+                    </h3>
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${colors.badge}`}>
+                      {group.gaps.length}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {group.gaps.map((gap, i) => (
+                      <div
+                        key={gap.id}
+                        className={`rounded-lg border-s-4 ${colors.border} ${colors.bg} p-3`}
+                      >
+                        <div className="mb-1.5 flex items-start gap-2">
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${colors.badge}`}
+                          >
+                            {gap.marker}
+                          </span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                            #{i + 1}
+                          </span>
+                        </div>
+                        <p className="mb-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                          {gap.text}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                            [{gap.fileNumber}] {gap.fileLabel}
+                          </span>
+                          <a
+                            href={`/${locale}/${gap.filePath}/?file=${encodeURIComponent(
+                              gap.fileNumber
+                            )}&highlight=${encodeURIComponent(gap.marker)}`}
+                            className="flex items-center gap-1 rounded bg-white px-2 py-1 text-[10px] font-medium text-blue-600 hover:bg-blue-50 dark:bg-slate-800 dark:text-blue-400 dark:hover:bg-slate-700"
+                          >
+                            {t.gapOpenFile} →
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

@@ -25,4 +25,5 @@ Thumbs.db
 .idea/
 frontend/public/files/
 frontend/public/manifest.json
-frontend/public/chunks.json
+frontend/public/chunks.json*.bak* 
+frontend/public/chunks.json 

@@ -16,6 +16,11 @@ import {
   buildKnowledgeGraph, searchConcepts, getConnectedConcepts,
   type KnowledgeGraph, type KGConcept, type KGEdge, type BuildProgress,
 } from '@/lib/kg-engine';
+import {
+  buildTimelineData, aggregateTimelineWindows, suggestWindowSize,
+  type TimelineData,
+} from '@/lib/timeline-data';
+import TimelineView from './TimelineView';
 
 const UI = {
   fa: {
@@ -237,7 +242,7 @@ export default function KnowledgeGraphPage({ locale }: { locale: string }) {
   const [progress, setProgress] = useState<BuildProgress | null>(null);
   const [error, setError] = useState('');
 
-  const [view, setView] = useState<'list' | 'graph'>('list');
+  const [view, setView] = useState<'list' | 'graph' | 'timeline'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [fileFilter, setFileFilter] = useState('');
   const [selectedConcept, setSelectedConcept] = useState<string | null>(null);
@@ -245,6 +250,8 @@ export default function KnowledgeGraphPage({ locale }: { locale: string }) {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
+  const [timelineLoading, setTimelineLoading] = useState(false);
 
   const handleBuild = async () => {
     setLoading(true);
@@ -355,6 +362,21 @@ export default function KnowledgeGraphPage({ locale }: { locale: string }) {
     if (!selectedConcept || !graph) return [];
     return getConnectedConcepts(graph, selectedConcept).slice(0, 10);
   }, [selectedConcept, graph]);
+
+  const buildTimeline = async () => {
+    if (!graph || timelineLoading) return;
+    setTimelineLoading(true);
+    try {
+      const windowSize = suggestWindowSize(graph.totalChunks || 100);
+      const raw = await buildTimelineData(graph);
+      const aggregated = aggregateTimelineWindows(raw, windowSize);
+      setTimelineData(aggregated);
+    } catch (e: any) {
+      alert('خطا در ساخت نمای زمانی: ' + (e.message || 'ناشناخته'));
+    } finally {
+      setTimelineLoading(false);
+    }
+  };
 
   const handleExportJson = () => {
     if (!graph) return;
@@ -563,6 +585,19 @@ export default function KnowledgeGraphPage({ locale }: { locale: string }) {
           >
             <Network size={12} /> {t.graphView}
           </button>
+          <button
+            onClick={() => {
+              setView('timeline');
+              if (!timelineData && !timelineLoading) buildTimeline();
+            }}
+            className={`flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition ${
+              view === 'timeline'
+                ? 'bg-purple-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Clock size={12} /> {'نمای زمانی'}
+          </button>
         </div>
 
         <button
@@ -638,6 +673,22 @@ export default function KnowledgeGraphPage({ locale }: { locale: string }) {
                   </tbody>
                 </table>
               </div>
+            </div>
+          ) : view === 'timeline' ? (
+            <div className="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900" style={{ minHeight: 600 }}>
+              {timelineLoading ? (
+                <div className="flex h-96 flex-col items-center justify-center gap-3 text-center">
+                  <Loader2 size={32} className="animate-spin text-purple-500" />
+                  <p className="text-sm text-slate-600 dark:text-slate-400">در حال ساخت نمای زمانی…</p>
+                </div>
+              ) : timelineData ? (
+                <TimelineView data={timelineData} locale={locale} />
+              ) : (
+                <div className="flex h-96 flex-col items-center justify-center gap-3 text-center">
+                  <Clock size={40} className="text-slate-300" />
+                  <p className="text-sm text-slate-500">برای ساخت نمای زمانی، دکمه «نمای زمانی» را دوباره کلیک کنید</p>
+                </div>
+              )}
             </div>
           ) : (
             <div
