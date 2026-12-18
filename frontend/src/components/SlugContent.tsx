@@ -9,6 +9,7 @@ import TracePage from './TracePage';
 import CitationsPage from './CitationsPage';
 import RagChat from './RagChat';
 import KnowledgeGraphPage from './KnowledgeGraphPage';
+import OutputStudio from './OutputStudio';
 import GuidePage from './GuidePage';
 
 export default function SlugContent({ slug, locale }: { slug: string[]; locale: string }) {
@@ -66,6 +67,10 @@ export default function SlugContent({ slug, locale }: { slug: string[]; locale: 
 
   if (slug[0] === 'search' && slug[1] === 'knowledge-graph') {
     return <KnowledgeGraphPage locale={locale} />;
+  }
+
+  if (slug[0] === 'search' && slug[1] === 'output-studio') {
+    return <OutputStudio locale={locale} />;
   }
 
   if (slug[0] === 'search' && slug[1]) {

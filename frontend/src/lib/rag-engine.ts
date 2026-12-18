@@ -8,6 +8,8 @@ import {
   type QuestionType,
 } from './rag-strategies';
 
+import type { KnowledgeGraph } from './kg-engine';
+
 export type RagMode = 'quick' | 'balanced' | 'full';
 
 export type Chunk = {
@@ -57,6 +59,11 @@ const MODE_TOPK: Record<RagMode, number> = {
 let chunksCache: ChunksIndex | null = null;
 let fuseCache: Fuse<Chunk> | null = null;
 
+// Graph RAG cache
+let kgCache: KnowledgeGraph | null = null;
+let kgCacheTime = 0;
+const KG_CACHE_TTL = 5 * 60 * 1000;
+
 export async function loadChunks(): Promise<ChunksIndex> {
   if (chunksCache) return chunksCache;
   try {
@@ -90,6 +97,47 @@ function getFuse(): Fuse<Chunk> | null {
 export function invalidateCache() {
   chunksCache = null;
   fuseCache = null;
+  kgCache = null;
+  kgCacheTime = 0;
+}
+
+async function getCachedKG(): Promise<KnowledgeGraph | null> {
+  const now = Date.now();
+  if (kgCache && now - kgCacheTime < KG_CACHE_TTL) return kgCache;
+  try {
+    const { buildKnowledgeGraph } = await import('./kg-engine');
+    kgCache = await buildKnowledgeGraph();
+    kgCacheTime = now;
+    return kgCache;
+  } catch {
+    return null;
+  }
+}
+
+async function expandQueryWithKG(query: string): Promise<string[]> {
+  try {
+    const kg = await getCachedKG();
+    if (!kg) return [];
+    const qLower = query.toLowerCase();
+    const matched = kg.concepts.filter(
+      (c) => qLower.includes(c.label.toLowerCase()) || c.label.toLowerCase().includes(qLower)
+    );
+    if (matched.length === 0) return [];
+    const relatedTerms: string[] = [];
+    const matchedIds = new Set(matched.map((m) => m.id));
+    for (const edge of kg.edges) {
+      if (matchedIds.has(edge.source) && !matchedIds.has(edge.target)) {
+        const c = kg.concepts.find((x) => x.id === edge.target);
+        if (c) relatedTerms.push(c.label);
+      } else if (matchedIds.has(edge.target) && !matchedIds.has(edge.source)) {
+        const c = kg.concepts.find((x) => x.id === edge.source);
+        if (c) relatedTerms.push(c.label);
+      }
+    }
+    return [...new Set(relatedTerms)].slice(0, 3);
+  } catch {
+    return [];
+  }
 }
 
 function buildSystemPrompt(
@@ -189,6 +237,21 @@ export async function askRag(
   // ===== مرحله ۲: جستجوی اولیه =====
   let searchResults = fuse.search(query).slice(0, topK);
   let retrievalLoop = 1;
+
+  // ===== Graph RAG: گسترش پرسش با مفاهیم مرتبط از گراف دانش =====
+  const kgRelated = await expandQueryWithKG(query);
+  if (kgRelated.length > 0 && searchResults.length < topK) {
+    const seenKG = new Set(searchResults.map((r) => r.item.id));
+    for (const relatedTerm of kgRelated) {
+      const more = fuse.search(relatedTerm).slice(0, 3);
+      for (const r of more) {
+        if (!seenKG.has(r.item.id) && searchResults.length < topK) {
+          searchResults.push(r);
+          seenKG.add(r.item.id);
+        }
+      }
+    }
+  }
 
   // ===== مرحله ۳: حلقه بازیابی — اگر نتیجه کم بود =====
   const isLowQuality =

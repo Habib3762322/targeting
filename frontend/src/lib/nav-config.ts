@@ -195,6 +195,7 @@ export const navConfig: NavItem[] = [
       { key: 'hybridSearch', href: '/search/hybrid' },
       { key: 'traceSearch', href: '/search/trace' },
       { key: 'knowledgeGraph', href: '/search/knowledge-graph' },
+      { key: 'outputStudio', href: '/search/output-studio' },
     ],
   },
   {

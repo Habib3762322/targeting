@@ -4,7 +4,7 @@ import { useState } from 'react';
 import {
   BookOpen, ListChecks, Languages, Palette, FolderOpen, FileText, MessageSquare,
   Search, GitBranch, GitCompare, Quote, StickyNote, Share2, Database, Settings,
-  ZoomIn, Key, CheckCircle2, Sparkles, Network, Route, Wand2,
+  ZoomIn, Key, CheckCircle2, Sparkles, Network, Route, Wand2, Headphones, Zap,
 } from 'lucide-react';
 
 const FEATURES = {
@@ -25,6 +25,8 @@ const FEATURES = {
     { icon: Share2, title: 'اشتراک‌گذاری', desc: 'Web Share، WhatsApp، Telegram، Eitaa، Email، QR، کپی ارجاع با ۳ قالب (حوزوی/APA/Chicago).' },
     { icon: BookOpen, title: 'تاریخ سه‌گانه', desc: 'شمسی، قمری، میلادی در هدر با رنگ‌بندی.' },
     { icon: Network, title: 'گراف دانش (Knowledge Graph) ⭐', desc: 'کشف روابط معنادار بین مفاهیم در همه منابع — هم‌رخدادی کلیدواژه‌ها — لوکال، بدون کلید API' },
+    { icon: Headphones, title: 'کارگاه خروجی ⭐', desc: 'از منابع، پادکست صوتی (TTS — لوکال)، فلش‌کارت و خلاصه مطالعاتی بساز' },
+    { icon: Zap, title: 'حالت لوکال (بدون کلید) ⭐', desc: 'RAG استخراجی + نقشه ذهنی کلیدواژه‌ای — بدون نیاز به کلید API' },
   ],
   en: [
     { icon: Languages, title: 'Trilingual', desc: 'Persian, English, Arabic with auto RTL/LTR.' },
@@ -43,6 +45,8 @@ const FEATURES = {
     { icon: Share2, title: 'Sharing', desc: 'Web Share, WhatsApp, Telegram, Eitaa, Email, QR, citation copy (3 formats).' },
     { icon: BookOpen, title: 'Triple Date', desc: 'Shamsi, Qamari, Miladi in header.' },
     { icon: Network, title: 'Knowledge Graph ⭐', desc: 'Discover meaningful relationships between concepts across all resources — local, no API key' },
+    { icon: Headphones, title: 'Output Studio ⭐', desc: 'Generate podcast (TTS — local), flashcards, and study summary from sources' },
+    { icon: Zap, title: 'Local Mode (No Key) ⭐', desc: 'Extractive RAG + keyword mind map — no API key needed' },
   ],
   ar: [
     { icon: Languages, title: 'ثلاثي اللغة', desc: 'الفارسية، الإنجليزية، العربية — دعم RTL/LTR تلقائي.' },
@@ -61,6 +65,8 @@ const FEATURES = {
     { icon: Share2, title: 'مشاركة', desc: 'Web Share, WhatsApp, Telegram, Eitaa, Email, QR.' },
     { icon: BookOpen, title: 'تاريخ ثلاثي', desc: 'شمسی، قمری، میلادی.' },
     { icon: Network, title: 'خريطة المعرفة ⭐', desc: 'اكتشف العلاقات بين المفاهيم في جميع الموارد — محلي، بدون مفتاح' },
+    { icon: Headphones, title: 'ورشة الإخراج ⭐', desc: 'أنشئ بودكاست (TTS — محلي)، بطاقات، وملخص دراسة' },
+    { icon: Zap, title: 'الوضع المحلي (بدون مفتاح) ⭐', desc: 'RAG استخراجي + خريطة بالكلمات — بدون مفتاح API' },
   ],
 };
 
@@ -158,6 +164,23 @@ const GUIDE = {
       'فیلتر بر اساس فایل + جستجوی مفهوم',
       'خروجی JSON از گراف',
     ]},
+    { icon: Headphones, title: '۱۲. کارگاه خروجی ⭐', steps: [
+      'سایدبار: جستجو → کارگاه خروجی',
+      'روی «انتخاب فایل‌ها» → یک یا چند فایل',
+      'موضوع (اختیاری) و فیلتر کلمه کلیدی را وارد کنید',
+      'تب «پادکست»: خلاصه صوتی با TTS — دکمه «پخش»',
+      'تب «فلش‌کارت»: پرسش و پاسخ استخراج‌شده خودکار',
+      'تب «خلاصه مطالعاتی»: نکات کلیدی به صورت فهرست',
+      'خروجی Word یا JSON از هر سه',
+    ]},
+    { icon: Zap, title: '۱۳. حالت لوکال (بدون کلید) ⭐', steps: [
+      'در چت با منابع یا نقشه ذهنی، اگر کلید DeepSeek ندارید',
+      'Modal انتخاب حالت: «AI (DeepSeek)» یا «لوکال»',
+      'حالت لوکال: RAG استخراجی (متن اصلی، بدون توهم) + نقشه ذهنی کلیدواژه‌ای',
+      'گزینه «به خاطر بسپار» — انتخاب شما حفظ می‌شود',
+      'تغییر حالت با کلیک روی دکمه «AI/لوکال» در toolbar',
+      'در هر سه حالت سریع/متعادل/کامل',
+    ]},
   ],
   en: [
     { icon: Key, title: '1. DeepSeek Key Setup', steps: [
@@ -246,6 +269,23 @@ const GUIDE = {
       'Filter by file + search concept',
       'Export JSON of graph',
     ]},
+    { icon: Headphones, title: '12. Output Studio ⭐', steps: [
+      'Sidebar → Search → Output Studio',
+      'Click "Pick files" → one or more',
+      'Topic (optional) and keyword filter',
+      'Podcast tab: audio summary with TTS — Play button',
+      'Flashcards tab: auto-extracted Q&A',
+      'Study Summary tab: key points list',
+      'Export Word or JSON for each',
+    ]},
+    { icon: Zap, title: '13. Local Mode (No Key) ⭐', steps: [
+      'In Chat with Sources or Mind Map without DeepSeek key',
+      'Mode choice modal: "AI (DeepSeek)" or "Local"',
+      'Local mode: extractive RAG (original text, no hallucination) + keyword mind map',
+      '"Remember" checkbox — persists your choice',
+      'Switch modes via "AI/Local" toggle in toolbar',
+      'All three speeds available in both modes',
+    ]},
   ],
   ar: [
     { icon: Key, title: '1. إعداد المفتاح', steps: ['الإعدادات', 'platform.deepseek.com', 'أدخل المفتاح', 'في localStorage فقط'] },
@@ -267,6 +307,22 @@ const GUIDE = {
       'انقر على مفهوم → التفاصيل',
       'تصفية حسب الملف + بحث',
       'تصدير JSON',
+    ]},
+    { icon: Headphones, title: '12. ورشة الإخراج ⭐', steps: [
+      'البحث → ورشة الإخراج',
+      'اختر الملفات',
+      'الموضوع (اختياري) + تصفية',
+      'تبويب بودكاست: ملخص صوتي بـ TTS',
+      'تبويب بطاقات: أسئلة وأجوبة تلقائية',
+      'تبويب ملخص: النقاط الرئيسية',
+      'تصدير Word أو JSON',
+    ]},
+    { icon: Zap, title: '13. الوضع المحلي (بدون مفتاح) ⭐', steps: [
+      'في المحادثة أو الخريطة بدون مفتاح',
+      'نافذة اختيار الوضع: «AI» أو «محلي»',
+      'الوضع المحلي: RAG استخراجي + خريطة بالكلمات',
+      'خيار «تذكر» — يحفظ اختيارك',
+      'تبديل الوضع عبر زر «AI/محلي»',
     ]},
   ],
 };
