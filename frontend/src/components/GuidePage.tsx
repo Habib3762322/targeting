@@ -27,6 +27,8 @@ const FEATURES = {
     { icon: Network, title: 'گراف دانش (Knowledge Graph) ⭐', desc: 'کشف روابط معنادار بین مفاهیم در همه منابع — هم‌رخدادی کلیدواژه‌ها — لوکال، بدون کلید API' },
     { icon: Headphones, title: 'کارگاه خروجی ⭐', desc: 'از منابع، پادکست صوتی (TTS — لوکال)، فلش‌کارت و خلاصه مطالعاتی بساز' },
     { icon: Zap, title: 'حالت لوکال (بدون کلید) ⭐', desc: 'RAG استخراجی + نقشه ذهنی کلیدواژه‌ای — بدون نیاز به کلید API' },
+    { icon: GitBranch, title: 'گراف استنادی ⭐', desc: 'کشف روابط استنادی بین فایل‌ها — کدام فایل به کدام فایل ارجاع می‌دهد' },
+    { icon: Database, title: 'کش معنایی ⭐', desc: 'ذخیره پاسخ‌های RAG در IndexedDB — پرسش‌های تکراری سریع‌تر' },
   ],
   en: [
     { icon: Languages, title: 'Trilingual', desc: 'Persian, English, Arabic with auto RTL/LTR.' },
@@ -47,6 +49,8 @@ const FEATURES = {
     { icon: Network, title: 'Knowledge Graph ⭐', desc: 'Discover meaningful relationships between concepts across all resources — local, no API key' },
     { icon: Headphones, title: 'Output Studio ⭐', desc: 'Generate podcast (TTS — local), flashcards, and study summary from sources' },
     { icon: Zap, title: 'Local Mode (No Key) ⭐', desc: 'Extractive RAG + keyword mind map — no API key needed' },
+    { icon: GitBranch, title: 'Citation Graph ⭐', desc: 'Discover citation relationships between files' },
+    { icon: Database, title: 'Semantic Cache ⭐', desc: 'Store RAG responses in IndexedDB — faster repeated queries' },
   ],
   ar: [
     { icon: Languages, title: 'ثلاثي اللغة', desc: 'الفارسية، الإنجليزية، العربية — دعم RTL/LTR تلقائي.' },
@@ -67,6 +71,8 @@ const FEATURES = {
     { icon: Network, title: 'خريطة المعرفة ⭐', desc: 'اكتشف العلاقات بين المفاهيم في جميع الموارد — محلي، بدون مفتاح' },
     { icon: Headphones, title: 'ورشة الإخراج ⭐', desc: 'أنشئ بودكاست (TTS — محلي)، بطاقات، وملخص دراسة' },
     { icon: Zap, title: 'الوضع المحلي (بدون مفتاح) ⭐', desc: 'RAG استخراجي + خريطة بالكلمات — بدون مفتاح API' },
+    { icon: GitBranch, title: 'خريطة الاستشهادات ⭐', desc: 'اكتشف علاقات الاستشهاد بين الملفات' },
+    { icon: Database, title: 'التخزين المؤقت الدلالي ⭐', desc: 'حفظ استجابات RAG في IndexedDB' },
   ],
 };
 
@@ -181,6 +187,16 @@ const GUIDE = {
       'تغییر حالت با کلیک روی دکمه «AI/لوکال» در toolbar',
       'در هر سه حالت سریع/متعادل/کامل',
     ]},
+    { icon: GitBranch, title: '۱۴. گراف استنادی ⭐', steps: [
+      'سایدبار: جستجو → گراف استنادی',
+      'کلیک روی «ساخت گراف استنادی»',
+      'سیستم الگوی [شماره] را در همه chunks اسکن می‌کند',
+      'گراف روابط: کدام فایل به کدام فایل ارجاع می‌دهد',
+      'نمای «لیست»: جدول فایل‌ها با درجه ورودی/خروجی',
+      'نمای «گراف»: نمایش شبکه‌ای روابط',
+      'کلیک روی گره → استنادات صادر/وارد + نمونه‌های متن',
+      'کش معنایی: پاسخ‌های RAG در IndexedDB — پرسش‌های تکراری سریع‌تر',
+    ]},
   ],
   en: [
     { icon: Key, title: '1. DeepSeek Key Setup', steps: [
@@ -286,6 +302,16 @@ const GUIDE = {
       'Switch modes via "AI/Local" toggle in toolbar',
       'All three speeds available in both modes',
     ]},
+    { icon: GitBranch, title: '14. Citation Graph ⭐', steps: [
+      'Sidebar → Search → Citation Graph',
+      'Click "Build Citation Graph"',
+      'Scans all chunks for [number] patterns',
+      'Graph of relationships: which file cites which',
+      'List view: table of files with in/out degree',
+      'Graph view: network visualization',
+      'Click node → outgoing/incoming citations + text examples',
+      'Semantic Cache: RAG answers stored in IndexedDB',
+    ]},
   ],
   ar: [
     { icon: Key, title: '1. إعداد المفتاح', steps: ['الإعدادات', 'platform.deepseek.com', 'أدخل المفتاح', 'في localStorage فقط'] },
@@ -323,6 +349,15 @@ const GUIDE = {
       'الوضع المحلي: RAG استخراجي + خريطة بالكلمات',
       'خيار «تذكر» — يحفظ اختيارك',
       'تبديل الوضع عبر زر «AI/محلي»',
+    ]},
+    { icon: GitBranch, title: '14. خريطة الاستشهادات ⭐', steps: [
+      'البحث → خريطة الاستشهادات',
+      'انقر «بناء خريطة الاستشهادات»',
+      'فحص جميع الأجزاء للأنماط [رقم]',
+      'الرسم البياني: أي ملف يستشهد بأي ملف',
+      'عرض القائمة + الرسم',
+      'انقر على عقدة → استشهادات صادرة/واردة',
+      'التخزين المؤقت الدلالي: حفظ إجابات RAG',
     ]},
   ],
 };

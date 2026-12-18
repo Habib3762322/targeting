@@ -35,6 +35,7 @@
     "traceSearch": "Concept Trace",
     "knowledgeGraph": "Knowledge Graph",
     "outputStudio": "Output Studio",
+    "citationGraph": "Citation Graph",
     "chat": "Chat",
     "chatRag": "Chat with Sources",
     "chatDeepSeek": "Deep Analysis (DeepSeek)",

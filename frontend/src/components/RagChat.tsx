@@ -6,7 +6,8 @@ import {
   FileText, ExternalLink, Sparkles, BookOpen, Scale, User, GitCompare,
   ListChecks, Tag, Zap, Key, Settings,
 } from 'lucide-react';
-import { askRag, getRagStats, type RagMode } from '@/lib/rag-engine';
+import { askRag } from '@/lib/rag-with-cache';
+import { getRagStats, type RagMode } from '@/lib/rag-engine';
 import { askLocalRag, type LocalSentence } from '@/lib/local-rag';
 import {
   listConversations, createConversation, saveConversation,
